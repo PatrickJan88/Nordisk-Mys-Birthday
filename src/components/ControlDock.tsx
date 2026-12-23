@@ -236,10 +236,9 @@ export function ControlDock({
           aria-expanded={true}
           aria-label="Collapse dock"
           title="Collapse dock (H)"
-          className="hud-btn flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#e2daca]/85 hover:bg-[#f4ecdc]/12 hover:text-[#fff6e5] whitespace-nowrap shrink-0"
+          className="hud-btn flex h-8 w-8 items-center justify-center rounded-lg text-[#e2daca]/80 hover:bg-[#f4ecdc]/12 hover:text-[#fff6e5] shrink-0"
         >
-          <PanelBottomClose className="h-3.5 w-3.5" />
-          <span>Dock</span>
+          <PanelBottomClose className="h-4 w-4" />
         </button>
 
         {/* Builder Info Card Toggle */}

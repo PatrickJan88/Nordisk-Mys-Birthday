@@ -277,6 +277,7 @@ export function createNordicCakeScene(
   let matchPower = 0;
   let matchCatchUp = 0;
   let hasLitAny = false;
+  let hasLitAll = false;
   let wishRevealed = false;
   let hoveredCandleIndex = -1;
   let globalWindX = 0;
@@ -324,6 +325,9 @@ export function createNordicCakeScene(
 
   function emitState() {
     const litCount = countLitCandles();
+    if (totalCandles > 0 && litCount === totalCandles) {
+      hasLitAll = true;
+    }
     audio.setLitCount(litCount);
     audio.setBirthdaySongPlaying(totalCandles > 0 && litCount === totalCandles);
     callbacks.onStateChange({
@@ -337,7 +341,7 @@ export function createNordicCakeScene(
   }
 
   function checkWishCondition() {
-    if (hasLitAny && countLitCandles() === 0 && !wishRevealed) {
+    if (hasLitAll && countLitCandles() === 0 && !wishRevealed) {
       wishRevealed = true;
       audio.playWishChime();
       callbacks.onWishTriggered();
@@ -796,6 +800,7 @@ export function createNordicCakeScene(
       clearPendingTimers();
       totalCandles = count;
       hasLitAny = false;
+      hasLitAll = false;
       wishRevealed = false;
       cake.rebuildCandles(count);
       emitState();
@@ -815,6 +820,7 @@ export function createNordicCakeScene(
     blowOutAll,
     resetWish() {
       wishRevealed = false;
+      hasLitAll = totalCandles > 0 && countLitCandles() === totalCandles;
       emitState();
     },
     dispose() {
