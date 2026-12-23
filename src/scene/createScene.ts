@@ -798,7 +798,9 @@ export function createNordicCakeScene(
     setCakeDesign(design: CakeDesignId) {
       const litStates = cake.candles.map((c) => c.state);
       cake.setDesign(design);
-      audio.setBirthdaySongMode(design === 'gingerbread' ? 'musicbox' : 'track');
+      audio.setBirthdaySongMode(
+        design === 'gingerbread' ? 'musicbox' : design === 'daisy' ? 'feliz' : 'track'
+      );
       const rebuilt = cake.rebuildCandles(totalCandles);
       rebuilt.forEach((c, i) => {
         if (litStates[i] === 'lit' || litStates[i] === 'igniting') {

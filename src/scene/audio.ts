@@ -11,8 +11,11 @@
 const SWEDISH_SONG_ITUNES_ID = '1711185865';
 const SWEDISH_SONG_DEFAULT_PREVIEW_URL =
   'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2a/71/a6/2a71a623-fecf-8791-494d-efe84a2d59c6/mzaf_9977947100889705471.plus.aac.p.m4a';
+const FELIZ_NAVIDAD_URL = '/assets/aistudio/Jose__Feliciano_-_Feliz_Navidad__Official_Audio__402c91a8.mp3';
 const SONG_TARGET_VOLUME = 0.56;
 const SONG_LOOP_END_SEC = 20;
+
+export type BirthdaySongMode = 'track' | 'musicbox' | 'feliz';
 
 export class NordicAudioEngine {
   private ctx: AudioContext | null = null;
@@ -24,12 +27,14 @@ export class NordicAudioEngine {
   private popTimer: number | null = null;
   private songTimer: number | null = null;
   private songFadeTimer: number | null = null;
+  private felizFadeTimer: number | null = null;
   private songLoopTimer: number | null = null;
   private songAudio: HTMLAudioElement | null = null;
+  private felizAudio: HTMLAudioElement | null = null;
   private songPreviewUrl: string = SWEDISH_SONG_DEFAULT_PREVIEW_URL;
   private songLookupAttempted = false;
   private songUsingSynth = false;
-  private songMode: 'track' | 'musicbox' = 'track';
+  private songMode: BirthdaySongMode = 'track';
   private songNoteIndex = 0;
   private songPlaying = false;
   private muted = false;
@@ -176,6 +181,7 @@ export class NordicAudioEngine {
   public unlock(): void {
     this.ensureContext();
     this.ensureSongAudio();
+    this.ensureFelizAudio();
   }
 
   public setMuted(muted: boolean): void {
@@ -185,6 +191,9 @@ export class NordicAudioEngine {
     }
     if (this.songAudio) {
       this.songAudio.muted = muted;
+    }
+    if (this.felizAudio) {
+      this.felizAudio.muted = muted;
     }
   }
 
@@ -401,12 +410,103 @@ export class NordicAudioEngine {
     });
   }
 
+  private ensureFelizAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!this.felizAudio) {
+      const audio = new Audio();
+      audio.src = FELIZ_NAVIDAD_URL;
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = 0;
+      audio.muted = this.muted;
+      audio.setAttribute('playsinline', '');
+      this.felizAudio = audio;
+    }
+    return this.felizAudio;
+  }
+
+  private clearFelizFade(): void {
+    if (this.felizFadeTimer !== null) {
+      window.clearInterval(this.felizFadeTimer);
+      this.felizFadeTimer = null;
+    }
+  }
+
+  private fadeFelizAudio(targetVolume: number, durationMs: number, onComplete?: () => void): void {
+    const audio = this.felizAudio;
+    if (!audio || typeof window === 'undefined') {
+      onComplete?.();
+      return;
+    }
+    this.clearFelizFade();
+
+    const startVolume = audio.volume;
+    const clampedTarget = Math.max(0, Math.min(1, targetVolume));
+    const stepMs = 30;
+    const steps = Math.max(1, Math.round(durationMs / stepMs));
+    let currentStep = 0;
+
+    this.felizFadeTimer = window.setInterval(() => {
+      currentStep += 1;
+      const t = Math.min(1, currentStep / steps);
+      audio.volume = Math.max(0, Math.min(1, startVolume + (clampedTarget - startVolume) * t));
+      if (t >= 1) {
+        this.clearFelizFade();
+        onComplete?.();
+      }
+    }, stepMs);
+  }
+
+  private startFelizPlayback(): void {
+    const audio = this.ensureFelizAudio();
+    if (!audio) {
+      this.startSynthSong();
+      return;
+    }
+
+    audio.muted = this.muted;
+    this.clearFelizFade();
+    audio
+      .play()
+      .then(() => {
+        if (!this.songPlaying || this.songMode !== 'feliz') {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.volume = 0;
+          return;
+        }
+        this.stopSynthSong();
+        this.fadeFelizAudio(SONG_TARGET_VOLUME, 450);
+      })
+      .catch(() => {
+        if (this.songPlaying && !this.songUsingSynth) {
+          this.startSynthSong();
+        }
+      });
+  }
+
+  private stopFelizPlayback(): void {
+    const audio = this.felizAudio;
+    if (!audio) return;
+    this.fadeFelizAudio(0, 520, () => {
+      if (!this.songPlaying || this.songMode !== 'feliz') {
+        audio.pause();
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // Ignore seek errors if audio was never ready
+        }
+      }
+    });
+  }
+
   /**
    * Selects which soundtrack loops when all candles are lit:
    * - 'track': Albin Olsson & Beatsocker ("Ja, må du leva alldeles för länge")
+   * - 'feliz': José Feliciano ("Feliz Navidad") for the 3rd Daisy cake
    * - 'musicbox': Original celesta / music-box arrangement (used for the Village cake)
    */
-  public setBirthdaySongMode(mode: 'track' | 'musicbox'): void {
+  public setBirthdaySongMode(mode: BirthdaySongMode): void {
     if (mode === this.songMode) return;
     this.songMode = mode;
 
@@ -414,8 +514,14 @@ export class NordicAudioEngine {
     this.ensureContext();
     if (mode === 'musicbox') {
       this.stopTrackPlayback();
+      this.stopFelizPlayback();
       this.startSynthSong();
+    } else if (mode === 'feliz') {
+      this.stopTrackPlayback();
+      this.stopSynthSong();
+      this.startFelizPlayback();
     } else {
+      this.stopFelizPlayback();
       this.startTrackPlayback();
     }
   }
@@ -432,13 +538,20 @@ export class NordicAudioEngine {
       this.ensureContext();
       if (this.songMode === 'musicbox') {
         this.stopTrackPlayback();
+        this.stopFelizPlayback();
         this.startSynthSong();
+      } else if (this.songMode === 'feliz') {
+        this.stopTrackPlayback();
+        this.stopSynthSong();
+        this.startFelizPlayback();
       } else {
+        this.stopFelizPlayback();
         this.startTrackPlayback();
       }
     } else {
       this.stopSynthSong();
       this.stopTrackPlayback();
+      this.stopFelizPlayback();
     }
   }
 
@@ -684,6 +797,7 @@ export class NordicAudioEngine {
   public dispose(): void {
     this.songPlaying = false;
     this.clearSongFade();
+    this.clearFelizFade();
     this.stopSongLoopGuard();
     if (this.songAudio) {
       this.songAudio.removeEventListener('error', this.handleSongAudioError);
@@ -692,6 +806,12 @@ export class NordicAudioEngine {
       this.songAudio.removeAttribute('src');
       this.songAudio.load();
       this.songAudio = null;
+    }
+    if (this.felizAudio) {
+      this.felizAudio.pause();
+      this.felizAudio.removeAttribute('src');
+      this.felizAudio.load();
+      this.felizAudio = null;
     }
     if (this.popTimer !== null) {
       window.clearTimeout(this.popTimer);
