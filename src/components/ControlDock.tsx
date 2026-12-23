@@ -1,7 +1,7 @@
 import {
-  ChevronDown,
-  ChevronUp,
   Flame,
+  PanelBottomClose,
+  PanelBottomOpen,
   Volume2,
   VolumeX,
   Wind,
@@ -72,35 +72,22 @@ export function ControlDock({
 
   return (
     <div className="pointer-events-none fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
-      {/* Collapse / Expand toggle tab */}
-      <button
-        type="button"
-        onClick={onToggleCollapse}
-        aria-expanded={!collapsed}
-        className="hud-btn hud-panel pointer-events-auto mb-2 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-medium tracking-wide text-[#e8dfd0]/85 hover:text-[#fff6e5] whitespace-nowrap shrink-0"
-      >
-        {collapsed ? (
-          <>
-            <ChevronUp className="h-3.5 w-3.5" />
-            <span>Show Controls</span>
-          </>
-        ) : (
-          <>
-            <ChevronDown className="h-3.5 w-3.5" />
-            <span>Hide Controls</span>
-          </>
-        )}
-      </button>
-
-      {/* Single unified horizontal desktop bottom dock */}
-      <div
-        className={`hud-panel pointer-events-auto flex items-center gap-3.5 rounded-2xl px-4 py-2.5 transition-all duration-300 ${
-          collapsed
-            ? 'pointer-events-none translate-y-6 opacity-0'
-            : 'translate-y-0 opacity-100'
-        }`}
-        style={{ maxWidth: 'min(1260px, 96vw)' }}
-      >
+      {collapsed ? (
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-expanded={false}
+          aria-label="Expand dock"
+          title="Expand dock (H)"
+          className="hud-btn hud-panel pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full text-[#f4ecdc] hover:text-[#fff6e5]"
+        >
+          <PanelBottomOpen className="h-4 w-4" />
+        </button>
+      ) : (
+        <div
+          className="hud-panel pointer-events-auto flex items-center gap-3.5 rounded-2xl px-4 py-2.5 transition-all duration-300"
+          style={{ maxWidth: 'min(1260px, 96vw)' }}
+        >
         {/* Lighting actions */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -242,6 +229,19 @@ export function ControlDock({
           {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
 
+        {/* Dock Collapse Toggle */}
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-expanded={true}
+          aria-label="Collapse dock"
+          title="Collapse dock (H)"
+          className="hud-btn flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#e2daca]/85 hover:bg-[#f4ecdc]/12 hover:text-[#fff6e5] whitespace-nowrap shrink-0"
+        >
+          <PanelBottomClose className="h-3.5 w-3.5" />
+          <span>Dock</span>
+        </button>
+
         {/* Builder Info Card Toggle */}
         <button
           type="button"
@@ -262,6 +262,7 @@ export function ControlDock({
           />
         </button>
       </div>
+      )}
     </div>
   );
 }
