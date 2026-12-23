@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Zap } from 'lucide-react';
+import { Check } from 'lucide-react';
 import ArrowRevealButton from './arrow-reveal-button';
 
 /* -------------------------------------------------------------------------- */
@@ -149,7 +149,7 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
   role = 'Developer',
   name = 'Suraj Maurya',
   organization,
-  statusText = 'Available for Work',
+  statusText = 'Code with Love',
   available = true,
   time = '9:41pm',
   liveClock = false,
@@ -161,7 +161,7 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
   hireHref,
   onHire,
   onCopyEmail,
-  bannerText = 'Currently High On Creativity',
+  bannerText = 'Espresso brain. Decaf face.',
   showBanner = true,
   theme = 'dark',
   className,
@@ -256,7 +256,9 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
           className="absolute inset-x-3 bottom-0 z-0 flex h-[60px] items-end justify-center rounded-b-[26px] bg-[#7F1D1D] px-4 pb-2.5 shadow-sm"
         >
           <span className="flex items-center gap-1.5 truncate text-[13px] font-medium tracking-[-0.01em] text-white">
-            <Zap className="h-3.5 w-3.5 shrink-0" />
+            <span aria-hidden="true" className="shrink-0 text-[13px] leading-none">
+              ☕
+            </span>
             <span className="truncate">{bannerText}</span>
           </span>
         </motion.div>

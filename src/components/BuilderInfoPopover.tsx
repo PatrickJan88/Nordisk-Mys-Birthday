@@ -19,9 +19,9 @@ const DEFAULT_PROFILE: BuilderProfile = {
   name: 'Pofei Patrick',
   organization: '',
   email: 'ranpofei@gmail.com',
-  statusText: 'Available for Work',
+  statusText: 'Code with Love',
   available: true,
-  bannerText: 'Currently High On Creativity',
+  bannerText: 'Espresso brain. Decaf face.',
 };
 
 function loadProfile(): BuilderProfile {
@@ -31,19 +31,21 @@ function loadProfile(): BuilderProfile {
     if (!raw) return DEFAULT_PROFILE;
     const parsed = JSON.parse(raw) as Partial<BuilderProfile>;
     const savedName = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+    const savedStatus = typeof parsed.statusText === 'string' ? parsed.statusText.trim() : '';
+    const savedBanner = typeof parsed.bannerText === 'string' ? parsed.bannerText.trim() : '';
     return {
       role: typeof parsed.role === 'string' && parsed.role.trim() ? parsed.role : DEFAULT_PROFILE.role,
       name: savedName && savedName !== 'ranpofei' ? savedName : DEFAULT_PROFILE.name,
       organization: typeof parsed.organization === 'string' ? parsed.organization : '',
       email: typeof parsed.email === 'string' && parsed.email.trim() ? parsed.email : DEFAULT_PROFILE.email,
       statusText:
-        typeof parsed.statusText === 'string' && parsed.statusText.trim()
-          ? parsed.statusText
+        savedStatus && savedStatus !== 'Available for Work'
+          ? savedStatus
           : DEFAULT_PROFILE.statusText,
       available: typeof parsed.available === 'boolean' ? parsed.available : DEFAULT_PROFILE.available,
       bannerText:
-        typeof parsed.bannerText === 'string' && parsed.bannerText.trim()
-          ? parsed.bannerText
+        savedBanner && savedBanner !== 'Currently High On Creativity'
+          ? savedBanner
           : DEFAULT_PROFILE.bannerText,
     };
   } catch {
