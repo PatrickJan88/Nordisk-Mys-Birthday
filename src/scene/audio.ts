@@ -60,64 +60,27 @@ export class NordicAudioEngine {
         data[i] = Math.random() * 2 - 1;
       }
 
-      // 1. Subtle candle flame crackle / warmth bed
-      const crackleSrc = this.ctx.createBufferSource();
-      crackleSrc.buffer = this.noiseBuffer;
-      crackleSrc.loop = true;
-
-      const band = this.ctx.createBiquadFilter();
-      band.type = 'bandpass';
-      band.frequency.value = 1150;
-      band.Q.value = 0.7;
-
-      const low = this.ctx.createBiquadFilter();
-      low.type = 'lowpass';
-      low.frequency.value = 2400;
-
-      this.crackleGain = this.ctx.createGain();
-      this.crackleGain.gain.value = 0;
-
-      crackleSrc.connect(band);
-      band.connect(low);
-      low.connect(this.crackleGain);
-      this.crackleGain.connect(this.masterGain);
-      crackleSrc.start();
-
-      // 2. Cozy distant fireplace ambience (gentle warm rumble + soft ember sizzle)
+      // 1. Cozy distant fireplace ambience (quiet warm ember sizzle + gentle wood crackle only, no wind/snow noise)
       this.hearthGain = this.ctx.createGain();
-      this.hearthGain.gain.value = 0.26;
+      this.hearthGain.gain.value = 0.11;
       this.hearthGain.connect(this.masterGain);
 
-      // Deep warm chimney draft rumble (~110-185 Hz)
-      const rumbleSrc = this.ctx.createBufferSource();
-      rumbleSrc.buffer = this.noiseBuffer;
-      rumbleSrc.loop = true;
-      const rumbleLP = this.ctx.createBiquadFilter();
-      rumbleLP.type = 'lowpass';
-      rumbleLP.frequency.value = 175;
-      const rumbleGain = this.ctx.createGain();
-      rumbleGain.gain.value = 0.075;
-      rumbleSrc.connect(rumbleLP);
-      rumbleLP.connect(rumbleGain);
-      rumbleGain.connect(this.hearthGain);
-      rumbleSrc.start();
-
-      // Delicate ember sizzle (~3.4 kHz high-band whisper)
+      // Soft warm wood-ember sizzle (~2.8 kHz high-band whisper)
       const sizzleSrc = this.ctx.createBufferSource();
       sizzleSrc.buffer = this.noiseBuffer;
       sizzleSrc.loop = true;
       const sizzleBP = this.ctx.createBiquadFilter();
       sizzleBP.type = 'bandpass';
-      sizzleBP.frequency.value = 3400;
-      sizzleBP.Q.value = 0.9;
+      sizzleBP.frequency.value = 2800;
+      sizzleBP.Q.value = 1.1;
       const sizzleGain = this.ctx.createGain();
-      sizzleGain.gain.value = 0.008;
+      sizzleGain.gain.value = 0.0045;
       sizzleSrc.connect(sizzleBP);
       sizzleBP.connect(sizzleGain);
       sizzleGain.connect(this.hearthGain);
       sizzleSrc.start();
 
-      // 3. Dedicated gentle bus for Swedish Birthday Song music box
+      // 2. Dedicated gentle bus for Swedish Birthday Song music box
       this.songGain = this.ctx.createGain();
       this.songGain.gain.value = 0.0001;
       this.songGain.connect(this.masterGain);
@@ -134,7 +97,7 @@ export class NordicAudioEngine {
 
   private scheduleNextWoodPop(): void {
     if (typeof window === 'undefined') return;
-    const delayMs = 420 + Math.random() * 1650;
+    const delayMs = 560 + Math.random() * 1900;
     this.popTimer = window.setTimeout(() => {
       if (!this.ctx || !this.noiseBuffer || !this.hearthGain) return;
       if (this.ctx.state === 'running' && !this.muted) {
@@ -148,12 +111,12 @@ export class NordicAudioEngine {
     const ctx = this.ctx;
     if (!ctx || !this.noiseBuffer || !this.hearthGain) return;
     const now = ctx.currentTime;
-    const burstCount = Math.random() > 0.65 ? 2 : 1;
+    const burstCount = Math.random() > 0.7 ? 2 : 1;
 
     for (let b = 0; b < burstCount; b++) {
-      const start = now + b * (0.04 + Math.random() * 0.06);
-      const isBigPop = Math.random() > 0.82;
-      const dur = isBigPop ? 0.045 : 0.018 + Math.random() * 0.018;
+      const start = now + b * (0.045 + Math.random() * 0.07);
+      const isBigPop = Math.random() > 0.84;
+      const dur = isBigPop ? 0.04 : 0.016 + Math.random() * 0.016;
 
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
@@ -161,12 +124,12 @@ export class NordicAudioEngine {
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.frequency.value = isBigPop
-        ? 1100 + Math.random() * 900
-        : 2400 + Math.random() * 2800;
-      filter.Q.value = isBigPop ? 2.2 : 1.5;
+        ? 1100 + Math.random() * 850
+        : 2400 + Math.random() * 2600;
+      filter.Q.value = isBigPop ? 2.4 : 1.7;
 
       const g = ctx.createGain();
-      const peak = isBigPop ? 0.08 + Math.random() * 0.04 : 0.024 + Math.random() * 0.026;
+      const peak = isBigPop ? 0.048 + Math.random() * 0.025 : 0.016 + Math.random() * 0.016;
       g.gain.setValueAtTime(0.0001, start);
       g.gain.linearRampToValueAtTime(peak, start + 0.003);
       g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
@@ -200,8 +163,7 @@ export class NordicAudioEngine {
   public setLitCount(count: number): void {
     this.litCount = count;
     if (this.ctx && this.crackleGain) {
-      const target = count > 0 ? Math.min(0.055, 0.014 + count * 0.005) : 0;
-      this.crackleGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.18);
+      this.crackleGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
     }
   }
 
