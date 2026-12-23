@@ -409,11 +409,15 @@ export function createNordicCakeScene(
     audio.unlock();
     clearPendingTimers();
     wishRevealed = false;
-    cake.candles.forEach((c, idx) => {
-      if (c.state === 'lit' || c.state === 'igniting') return;
+    const toLight = cake.candles.filter((c) => c.state !== 'lit' && c.state !== 'igniting');
+    if (toLight.length === 0) {
+      emitState();
+      return;
+    }
+    toLight.forEach((c, order) => {
       const id = window.setTimeout(() => {
-        if (!disposed) igniteCandle(idx, idx > 0 && idx % 2 === 1);
-      }, idx * 145);
+        if (!disposed) igniteCandle(c.index, order > 0 && order % 2 === 1);
+      }, order * 55);
       pendingTimers.push(id);
     });
   }
@@ -421,10 +425,19 @@ export function createNordicCakeScene(
   function blowOutAll() {
     audio.unlock();
     clearPendingTimers();
+    if (matchLit) {
+      matchLit = false;
+      matchTargetPos.copy(matchRestPos);
+      matchTipMesh.getWorldPosition(matchTipWorld);
+      particles.emitSmoke(matchTipWorld, 6, 0.4, -0.2);
+    }
     const litIndices = cake.candles
       .filter((c) => c.state === 'lit' || c.state === 'igniting')
       .map((c) => c.index);
-    if (litIndices.length === 0) return;
+    if (litIndices.length === 0) {
+      emitState();
+      return;
+    }
 
     sweepGustTimer = 0.85;
     audio.playCandleBlow(true);
@@ -433,7 +446,7 @@ export function createNordicCakeScene(
         if (!disposed) {
           blowCandle(idx, 1.15, -0.45, true);
         }
-      }, order * 85);
+      }, order * 65);
       pendingTimers.push(id);
     });
   }
@@ -696,8 +709,8 @@ export function createNordicCakeScene(
       c.leanX = globalWindX * 0.35 + c.gustX * 0.42 + Math.sin(elapsed * 2.1 + c.flickerSeed) * 0.035;
       c.leanZ = globalWindZ * 0.35 + c.gustZ * 0.42 + Math.cos(elapsed * 1.8 + c.flickerSeed) * 0.025;
 
-      // Auto-light candle if active match flame glides directly over its wick!
-      if (matchLit && (c.state === 'unlit' || c.state === 'extinguishing') && c.power < 0.1) {
+      // Auto-light candle if active match flame glides directly over an unlit wick!
+      if (matchLit && c.state === 'unlit' && c.power < 0.05) {
         _tempVec.copy(matchTipWorld).sub(c.tipWorldPos);
         if (_tempVec.lengthSq() < 0.072) {
           igniteCandle(c.index);
