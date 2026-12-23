@@ -1,0 +1,6 @@
+{
+  "name": "Nordic Eve — Gustav Winter Cake",
+  "description": "Interactive 3D WebGL Christmas Evening birthday cake lighting experience featuring a custom Swedish Gustav Winter Edition cake, matchstick ignition, GLSL volumetric flames, snowfall, bokeh lights, and procedural audio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
