@@ -26,12 +26,12 @@ const CAMERA_PRESETS: Record<CameraPreset, { pos: THREE.Vector3; target: THREE.V
     target: new THREE.Vector3(0.0, 1.68, 0.0),
   },
   hearth: {
-    pos: new THREE.Vector3(1.55, 1.75, 5.15),
-    target: new THREE.Vector3(-2.65, 0.35, -3.55),
+    pos: new THREE.Vector3(-2.6, 1.65, 0.35),
+    target: new THREE.Vector3(-5.15, 0.9, -4.3),
   },
   window: {
-    pos: new THREE.Vector3(-2.1, 1.95, 5.35),
-    target: new THREE.Vector3(1.55, 0.55, -4.45),
+    pos: new THREE.Vector3(1.8, 2.8, -2.35),
+    target: new THREE.Vector3(1.45, 2.25, -7.8),
   },
 };
 
@@ -127,8 +127,8 @@ export function createNordicCakeScene(
   controls.maxAzimuthAngle = Math.PI * 0.34;
   controls.minDistance = 2.8;
   controls.maxDistance = 7.25;
-  controls.minPolarAngle = 0.48;
-  controls.maxPolarAngle = Math.PI * 0.455;
+  controls.minPolarAngle = 0.42;
+  controls.maxPolarAngle = Math.PI * 0.485;
   controls.update();
 
   // --- Balanced Warm/Cool Christmas Evening Lighting Rig (≤ 3 shadow casters) ---
@@ -605,10 +605,10 @@ export function createNordicCakeScene(
       }
     }
     controls.update();
-    // Hard safety clamp keeping camera strictly inside the cozy room facing the cake
-    camera.position.z = Math.max(1.05, Math.min(7.2, camera.position.z));
-    camera.position.x = Math.max(-4.2, Math.min(4.2, camera.position.x));
-    camera.position.y = Math.max(0.7, Math.min(4.9, camera.position.y));
+    // Hard safety clamp keeping camera strictly inside the Nordic living/dining room
+    camera.position.z = Math.max(-5.2, Math.min(7.4, camera.position.z));
+    camera.position.x = Math.max(-7.6, Math.min(7.6, camera.position.x));
+    camera.position.y = Math.max(0.5, Math.min(5.2, camera.position.y));
 
     // 2. Ambient indoor draft + blow-out sweep gust
     const gustStrength = sweepGustTimer > 0 ? Math.sin((sweepGustTimer / 0.85) * Math.PI) * 0.92 : 0;

@@ -59,6 +59,7 @@ export type ArrowRevealButtonProps = {
   onClick?: () => void;
   transition?: Transition;
   newTab?: boolean;
+  centerLabel?: boolean;
   style?: React.CSSProperties;
 };
 
@@ -242,6 +243,7 @@ function __OriginkitBase_ArrowRevealButton(props: ArrowRevealButtonProps) {
       duration: 0.46,
     } as Transition,
     newTab = true,
+    centerLabel = false,
     style,
   } = props;
 
@@ -297,6 +299,7 @@ function __OriginkitBase_ArrowRevealButton(props: ArrowRevealButtonProps) {
 
   const [scope, animate] = useAnimate();
   const buttonRef = useRef<HTMLElement>(null);
+  const fillLayerRef = useRef<HTMLSpanElement>(null);
   const strokeRef = useRef<HTMLSpanElement>(null);
   const badgeRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLSpanElement>(null);
@@ -356,7 +359,7 @@ function __OriginkitBase_ArrowRevealButton(props: ArrowRevealButtonProps) {
       const cx = Math.min(Math.max(rawCx, fromEdge), w - fromEdge);
 
       const far = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
-      const coverD = Math.ceil(2 * far * 1.02);
+      const coverD = Math.ceil(2 * far * 1.12);
 
       const arrowSize = Math.min(
         iconSize,
@@ -435,10 +438,31 @@ function __OriginkitBase_ArrowRevealButton(props: ArrowRevealButtonProps) {
     if (textRef.current) {
       animate(textRef.current, { x: isLeft ? 8 : -8 } as any, opts() as any);
     }
+    // Fade the white backing plate out as the dark badge reaches the pill edge
+    // so zero subpixel white halo can bleed through rounded clip antialiasing.
+    if (fillLayerRef.current) {
+      const dur = reducedMotion
+        ? 0
+        : typeof (transition as any)?.duration === 'number'
+          ? (transition as any).duration
+          : 0.46;
+      animate(
+        fillLayerRef.current,
+        { opacity: 0 } as any,
+        reducedMotion ? { duration: 0 } : { duration: 0.12, delay: dur * 0.72 }
+      );
+    }
   };
 
   const onLeave = () => {
     hovered.current = false;
+    if (fillLayerRef.current) {
+      animate(
+        fillLayerRef.current,
+        { opacity: 1 } as any,
+        reducedMotion ? { duration: 0 } : { duration: 0.1, delay: 0 }
+      );
+    }
     animate(badgeRef.current!, { scale: 1 } as any, opts() as any);
     animate(
       arrowRef.current!,
@@ -519,10 +543,10 @@ function __OriginkitBase_ArrowRevealButton(props: ArrowRevealButtonProps) {
           display: 'flex',
           alignItems: 'center',
           flexDirection: isLeft ? 'row-reverse' : 'row',
-          justifyContent: 'space-between',
+          justifyContent: centerLabel ? 'flex-end' : 'space-between',
           gap,
           padding,
-          background: fill,
+          background: 'transparent',
           border: 'none',
           overflow: 'hidden',
           position: 'relative',
@@ -530,18 +554,49 @@ function __OriginkitBase_ArrowRevealButton(props: ArrowRevealButtonProps) {
           textDecoration: 'none',
           whiteSpace: 'nowrap',
           userSelect: 'none',
+          fontFamily: 'inherit',
+          WebkitMaskImage: '-webkit-radial-gradient(white, black)',
           boxShadow: '0 10px 24px rgba(0,0,0,0.16)',
         }}
       >
+        {/* Backing fill layer (faded out on hover once badge covers the pill) */}
+        <span
+          ref={fillLayerRef}
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 0,
+            background: fill,
+            borderRadius: 'inherit',
+            pointerEvents: 'none',
+          }}
+        />
+
         <span
           ref={textRef}
-          style={{
-            position: 'relative',
-            zIndex: 1,
-            color: textColor,
-            opacity: 1,
-            ...font,
-          }}
+          style={
+            centerLabel
+              ? {
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: textColor,
+                  opacity: 1,
+                  pointerEvents: 'none',
+                  ...font,
+                }
+              : {
+                  position: 'relative',
+                  zIndex: 1,
+                  color: textColor,
+                  opacity: 1,
+                  ...font,
+                }
+          }
         >
           {label}
         </span>
@@ -588,18 +643,20 @@ function __OriginkitBase_ArrowRevealButton(props: ArrowRevealButtonProps) {
         </div>
       </Tag>
 
-      <span
-        ref={strokeRef}
-        aria-hidden
-        style={{
-          position: 'absolute',
-          inset: -bWidth,
-          zIndex: 4,
-          boxSizing: 'border-box',
-          pointerEvents: 'none',
-          ...(typeof border === 'object' && border ? border : {}),
-        }}
-      />
+      {bWidth > 0 && (
+        <span
+          ref={strokeRef}
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: -bWidth,
+            zIndex: 4,
+            boxSizing: 'border-box',
+            pointerEvents: 'none',
+            ...(typeof border === 'object' && border ? border : {}),
+          }}
+        />
+      )}
     </div>
   );
 }

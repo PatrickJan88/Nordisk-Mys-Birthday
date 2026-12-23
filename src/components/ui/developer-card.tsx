@@ -325,16 +325,19 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
             label={hireLabel}
             link={hireHref}
             newTab
+            centerLabel
             onClick={handleHireClick}
             colors={{ fill: '#FFFFFF', textColor: '#000000' }}
             border={{ borderWidth: 0 }}
             rounded={100}
-            padding="5px 24px 5px 5px"
-            gap={8}
+            padding="5px 5px 5px 5px"
+            gap={0}
             font={{
+              fontFamily: 'inherit',
               fontSize: '13.5px',
               fontWeight: 500,
               letterSpacing: '-0.01em',
+              lineHeight: '1',
             }}
             style={{ width: '100%', height: 42 }}
             icon={{
@@ -343,7 +346,7 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
               icon: 'arrow',
               badgeSize: 32,
               iconSize: 16,
-              background: '#3600FF',
+              background: '#7F1D1D',
               color: '#FFFFFF',
               rounded: 100,
               restAngle: 0,
