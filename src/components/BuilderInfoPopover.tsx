@@ -105,6 +105,7 @@ export function BuilderInfoPopover({ visible, onClose }: BuilderInfoPopoverProps
               organization={profile.organization.trim() || undefined}
               email={profile.email}
               avatarUrl="/assets/aistudio/PHOTO-2026-12-22-14-47-03_fd34f60c.jpg"
+              hoverAvatarUrl="/assets/aistudio/PHOTO-2026-12-23-07-45-21_25091cbd.jpg"
               avatarAlt={`${profile.name} avatar`}
               hireLabel="Say Hi"
               hireHref="https://pofeiportfolio.vercel.app/"

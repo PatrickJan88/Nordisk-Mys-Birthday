@@ -248,16 +248,22 @@ export function ControlDock({
           aria-label="Builder info"
           title="Builder info"
           aria-pressed={builderOpen}
-          className={`hud-btn relative h-8 w-8 cursor-pointer overflow-hidden rounded-full bg-white p-0 shrink-0 transition-all ${
-            builderOpen
-              ? 'ring-2 ring-[#ffd166] ring-offset-1 ring-offset-[#121722]'
-              : 'ring-1 ring-[#f4ecdc]/40 hover:ring-[#fff6e5]/85'
+          className={`hud-btn group relative h-8 w-8 cursor-pointer overflow-hidden rounded-full bg-[#121722] p-0 border-0 outline-none shrink-0 transition-all ${
+            builderOpen ? 'ring-2 ring-[#ffd166]/85' : ''
           }`}
         >
           <img
             src="/assets/aistudio/PHOTO-2026-12-22-14-47-03_fd34f60c.jpg"
             alt="Builder avatar"
-            className="h-full w-full object-cover"
+            className="h-full w-full scale-[1.03] object-cover"
+          />
+          <img
+            src="/assets/aistudio/PHOTO-2026-12-23-07-45-21_25091cbd.jpg"
+            alt=""
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 h-full w-full scale-[1.03] object-cover transition-opacity duration-200 ${
+              builderOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+            }`}
           />
         </button>
       </div>

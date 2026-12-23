@@ -31,6 +31,8 @@ export interface DeveloperCardProps {
   email?: string;
   /** Optional custom avatar image URL; renders an illustrated SVG portrait by default. */
   avatarUrl?: string;
+  /** Optional alternate avatar image URL shown when hovering the card avatar. */
+  hoverAvatarUrl?: string;
   /** Accessible alt text for avatar image. */
   avatarAlt?: string;
   /** Primary button label. Default: `"Hire Me"`. */
@@ -155,6 +157,7 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
   liveClock = false,
   email = 'suraj@easyui.site',
   avatarUrl,
+  hoverAvatarUrl,
   avatarAlt,
   hireLabel = 'Hire Me',
   copyLabel = 'Copy Email',
@@ -284,13 +287,28 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
 
         {/* Profile Identity Row */}
         <div className="mt-3.5 flex items-center gap-3.5">
-          <div className="h-[58px] w-[58px] shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-black/10 dark:ring-white/15">
+          <div
+            className={cx(
+              'group/avatar relative h-[58px] w-[58px] shrink-0 overflow-hidden rounded-full',
+              avatarUrl ? 'bg-[#050506]' : 'bg-white ring-1 ring-black/10 dark:ring-white/15',
+            )}
+          >
             {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={avatarAlt ?? name}
-                className="h-full w-full object-cover"
-              />
+              <>
+                <img
+                  src={avatarUrl}
+                  alt={avatarAlt ?? name}
+                  className="h-full w-full scale-[1.02] object-cover"
+                />
+                {hoverAvatarUrl && (
+                  <img
+                    src={hoverAvatarUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full scale-[1.02] object-cover opacity-0 transition-opacity duration-200 group-hover/avatar:opacity-100"
+                  />
+                )}
+              </>
             ) : (
               <IllustratedPortrait />
             )}
