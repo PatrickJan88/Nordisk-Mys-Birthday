@@ -15,7 +15,7 @@ interface BuilderProfile {
 const STORAGE_KEY = 'nordic-eve-builder-profile';
 
 const DEFAULT_PROFILE: BuilderProfile = {
-  role: 'Developer',
+  role: 'AI Builder',
   name: 'Pofei Patrick',
   organization: '',
   email: 'ranpofei@gmail.com',
@@ -30,11 +30,12 @@ function loadProfile(): BuilderProfile {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PROFILE;
     const parsed = JSON.parse(raw) as Partial<BuilderProfile>;
+    const savedRole = typeof parsed.role === 'string' ? parsed.role.trim() : '';
     const savedName = typeof parsed.name === 'string' ? parsed.name.trim() : '';
     const savedStatus = typeof parsed.statusText === 'string' ? parsed.statusText.trim() : '';
     const savedBanner = typeof parsed.bannerText === 'string' ? parsed.bannerText.trim() : '';
     return {
-      role: typeof parsed.role === 'string' && parsed.role.trim() ? parsed.role : DEFAULT_PROFILE.role,
+      role: savedRole && savedRole !== 'Developer' ? savedRole : DEFAULT_PROFILE.role,
       name: savedName && savedName !== 'ranpofei' ? savedName : DEFAULT_PROFILE.name,
       organization: typeof parsed.organization === 'string' ? parsed.organization : '',
       email: typeof parsed.email === 'string' && parsed.email.trim() ? parsed.email : DEFAULT_PROFILE.email,
