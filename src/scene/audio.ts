@@ -12,6 +12,8 @@ const SWEDISH_SONG_ITUNES_ID = '1711185865';
 const SWEDISH_SONG_DEFAULT_PREVIEW_URL =
   'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2a/71/a6/2a71a623-fecf-8791-494d-efe84a2d59c6/mzaf_9977947100889705471.plus.aac.p.m4a';
 const FELIZ_NAVIDAD_URL = '/assets/aistudio/Jose__Feliciano_-_Feliz_Navidad__Official_Audio__402c91a8.mp3';
+const HEARTH_FIRE_URL = '/assets/aistudio/prem_adhikary-warm-camp-fire-high-quality-176816_3ed84091.mp3';
+const HEARTH_TARGET_VOLUME = 0.16;
 const SONG_TARGET_VOLUME = 0.56;
 const SONG_LOOP_END_SEC = 20;
 
@@ -21,14 +23,13 @@ export class NordicAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private crackleGain: GainNode | null = null;
-  private hearthGain: GainNode | null = null;
   private songGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  private popTimer: number | null = null;
   private songTimer: number | null = null;
   private songFadeTimer: number | null = null;
   private felizFadeTimer: number | null = null;
   private songLoopTimer: number | null = null;
+  private hearthAudio: HTMLAudioElement | null = null;
   private songAudio: HTMLAudioElement | null = null;
   private felizAudio: HTMLAudioElement | null = null;
   private songPreviewUrl: string = SWEDISH_SONG_DEFAULT_PREVIEW_URL;
@@ -38,10 +39,11 @@ export class NordicAudioEngine {
   private songNoteIndex = 0;
   private songPlaying = false;
   private muted = false;
+  private disposed = false;
   private litCount = 0;
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
+    if (typeof window === 'undefined' || this.disposed) return null;
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -52,7 +54,7 @@ export class NordicAudioEngine {
       this.masterGain.gain.value = this.muted ? 0 : 0.78;
       this.masterGain.connect(this.ctx.destination);
 
-      // Build reusable 2.5-second noise buffer
+      // Build reusable 2.5-second noise buffer for match & candle SFX
       const length = Math.floor(this.ctx.sampleRate * 2.5);
       this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
       const data = this.noiseBuffer.getChannelData(0);
@@ -60,33 +62,10 @@ export class NordicAudioEngine {
         data[i] = Math.random() * 2 - 1;
       }
 
-      // 1. Cozy distant fireplace ambience (quiet warm ember sizzle + gentle wood crackle only, no wind/snow noise)
-      this.hearthGain = this.ctx.createGain();
-      this.hearthGain.gain.value = 0.11;
-      this.hearthGain.connect(this.masterGain);
-
-      // Soft warm wood-ember sizzle (~2.8 kHz high-band whisper)
-      const sizzleSrc = this.ctx.createBufferSource();
-      sizzleSrc.buffer = this.noiseBuffer;
-      sizzleSrc.loop = true;
-      const sizzleBP = this.ctx.createBiquadFilter();
-      sizzleBP.type = 'bandpass';
-      sizzleBP.frequency.value = 2800;
-      sizzleBP.Q.value = 1.1;
-      const sizzleGain = this.ctx.createGain();
-      sizzleGain.gain.value = 0.0045;
-      sizzleSrc.connect(sizzleBP);
-      sizzleBP.connect(sizzleGain);
-      sizzleGain.connect(this.hearthGain);
-      sizzleSrc.start();
-
-      // 2. Dedicated gentle bus for Swedish Birthday Song music box
+      // Dedicated gentle bus for Swedish Birthday Song music box fallback / Village cake
       this.songGain = this.ctx.createGain();
       this.songGain.gain.value = 0.0001;
       this.songGain.connect(this.masterGain);
-
-      // Organic randomized wood-pop / snap scheduler
-      this.scheduleNextWoodPop();
     }
 
     if (this.ctx.state === 'suspended') {
@@ -95,54 +74,35 @@ export class NordicAudioEngine {
     return this.ctx;
   }
 
-  private scheduleNextWoodPop(): void {
-    if (typeof window === 'undefined') return;
-    const delayMs = 560 + Math.random() * 1900;
-    this.popTimer = window.setTimeout(() => {
-      if (!this.ctx || !this.noiseBuffer || !this.hearthGain) return;
-      if (this.ctx.state === 'running' && !this.muted) {
-        this.triggerWoodCrackle();
-      }
-      this.scheduleNextWoodPop();
-    }, delayMs);
+  private ensureHearthAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined' || this.disposed) return null;
+    if (!this.hearthAudio) {
+      const audio = new Audio();
+      audio.src = HEARTH_FIRE_URL;
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = HEARTH_TARGET_VOLUME;
+      audio.muted = this.muted;
+      audio.setAttribute('playsinline', '');
+      this.hearthAudio = audio;
+    }
+    return this.hearthAudio;
   }
 
-  private triggerWoodCrackle(): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.noiseBuffer || !this.hearthGain) return;
-    const now = ctx.currentTime;
-    const burstCount = Math.random() > 0.7 ? 2 : 1;
-
-    for (let b = 0; b < burstCount; b++) {
-      const start = now + b * (0.045 + Math.random() * 0.07);
-      const isBigPop = Math.random() > 0.84;
-      const dur = isBigPop ? 0.04 : 0.016 + Math.random() * 0.016;
-
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = isBigPop
-        ? 1100 + Math.random() * 850
-        : 2400 + Math.random() * 2600;
-      filter.Q.value = isBigPop ? 2.4 : 1.7;
-
-      const g = ctx.createGain();
-      const peak = isBigPop ? 0.048 + Math.random() * 0.025 : 0.016 + Math.random() * 0.016;
-      g.gain.setValueAtTime(0.0001, start);
-      g.gain.linearRampToValueAtTime(peak, start + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-
-      src.connect(filter);
-      filter.connect(g);
-      g.connect(this.hearthGain);
-      src.start(start, Math.random() * 1.5, dur + 0.02);
+  private startHearthPlayback(): void {
+    const audio = this.ensureHearthAudio();
+    if (!audio || this.disposed) return;
+    audio.volume = HEARTH_TARGET_VOLUME;
+    audio.muted = this.muted;
+    if (audio.paused && !this.muted) {
+      audio.play().catch(() => {});
     }
   }
 
   public unlock(): void {
+    if (this.disposed) return;
     this.ensureContext();
+    this.startHearthPlayback();
     this.ensureSongAudio();
     this.ensureFelizAudio();
   }
@@ -151,6 +111,13 @@ export class NordicAudioEngine {
     this.muted = muted;
     if (this.ctx && this.masterGain) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.78, this.ctx.currentTime, 0.06);
+    }
+    if (this.hearthAudio) {
+      this.hearthAudio.muted = muted;
+      if (!muted && this.hearthAudio.paused && !this.disposed) {
+        this.hearthAudio.volume = HEARTH_TARGET_VOLUME;
+        this.hearthAudio.play().catch(() => {});
+      }
     }
     if (this.songAudio) {
       this.songAudio.muted = muted;
@@ -757,10 +724,17 @@ export class NordicAudioEngine {
   }
 
   public dispose(): void {
+    this.disposed = true;
     this.songPlaying = false;
     this.clearSongFade();
     this.clearFelizFade();
     this.stopSongLoopGuard();
+    if (this.hearthAudio) {
+      this.hearthAudio.pause();
+      this.hearthAudio.removeAttribute('src');
+      this.hearthAudio.load();
+      this.hearthAudio = null;
+    }
     if (this.songAudio) {
       this.songAudio.removeEventListener('error', this.handleSongAudioError);
       this.songAudio.removeEventListener('timeupdate', this.handleSongTimeUpdate);
@@ -775,10 +749,6 @@ export class NordicAudioEngine {
       this.felizAudio.load();
       this.felizAudio = null;
     }
-    if (this.popTimer !== null) {
-      window.clearTimeout(this.popTimer);
-      this.popTimer = null;
-    }
     if (this.songTimer !== null) {
       window.clearTimeout(this.songTimer);
       this.songTimer = null;
@@ -788,7 +758,6 @@ export class NordicAudioEngine {
       this.ctx = null;
       this.masterGain = null;
       this.crackleGain = null;
-      this.hearthGain = null;
       this.songGain = null;
       this.noiseBuffer = null;
     }
