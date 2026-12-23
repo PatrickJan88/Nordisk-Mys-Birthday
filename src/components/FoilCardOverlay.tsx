@@ -2,6 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Flame, PenLine } from 'lucide-react';
 import botanicalCardImg from '../assets/images/birthmas_card_botanicals_1798026179393.jpg';
 
+export type CardStyleId = 'style1' | 'style2' | 'style3';
+
+const CARD_STYLES: { id: CardStyleId; label: string; src: string }[] = [
+  { id: 'style1', label: 'Style 1', src: botanicalCardImg },
+  { id: 'style2', label: 'Style 2', src: '/assets/card_style2_cat.jpg' },
+  { id: 'style3', label: 'Style 3', src: '/assets/card_style3_choir.jpg' },
+];
+
 interface FoilCardOverlayProps {
   visible: boolean;
   initialMessage: string;
@@ -185,6 +193,139 @@ function processBotanicalCard(img: HTMLImageElement): ProcessedCardAssets {
   };
 }
 
+/**
+ * Processes edge-to-edge Bubbbly Foil Studio artworks (Style 2 & Style 3) without cropping
+ * margins, extracting a full-frame gold-foil shimmer mask plus matching textured cotton paper
+ * and delicate double gold frame for the inside spread & back cover.
+ */
+function processFoilStudioFrontArt(
+  img: HTMLImageElement,
+  styleId: 'style2' | 'style3'
+): ProcessedCardAssets {
+  const cw = img.naturalWidth;
+  const ch = img.naturalHeight;
+
+  // 1. Full-bleed uncropped front cover art
+  const frontCanvas = document.createElement('canvas');
+  frontCanvas.width = cw;
+  frontCanvas.height = ch;
+  const fctx = frontCanvas.getContext('2d')!;
+  fctx.drawImage(img, 0, 0, cw, ch);
+
+  // 2. Full-height metallic gold-foil mask (double border, stars, halos, boots, candle flames)
+  const foilCanvas = document.createElement('canvas');
+  foilCanvas.width = cw;
+  foilCanvas.height = ch;
+  const flctx = foilCanvas.getContext('2d')!;
+  const frontPx = fctx.getImageData(0, 0, cw, ch);
+  const foilImg = flctx.createImageData(cw, ch);
+  const fd = frontPx.data;
+  const od = foilImg.data;
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const i = (y * cw + x) * 4;
+      const r = fd[i];
+      const g = fd[i + 1];
+      const b = fd[i + 2];
+      const warmth = r - b;
+      const rgDiff = r - g;
+      const isGold =
+        r > 142 &&
+        g > 102 &&
+        b < 165 &&
+        warmth > 54 &&
+        rgDiff >= 4 &&
+        rgDiff < 62 &&
+        g > b + 24;
+      if (isGold) {
+        od[i] = 255;
+        od[i + 1] = 255;
+        od[i + 2] = 255;
+        od[i + 3] = Math.min(255, Math.floor((warmth - 46) * 4.1));
+      }
+    }
+  }
+  flctx.putImageData(foilImg, 0, 0);
+
+  // 3. Textured warm white cotton stock (#f5f4f1) with subtle double gold hairline frame for inside pages
+  const grainCanvas = document.createElement('canvas');
+  grainCanvas.width = cw;
+  grainCanvas.height = ch;
+  const gctx = grainCanvas.getContext('2d')!;
+  gctx.fillStyle = '#f5f4f1';
+  gctx.fillRect(0, 0, cw, ch);
+
+  const gImg = gctx.getImageData(0, 0, cw, ch);
+  const gd = gImg.data;
+  for (let p = 0; p < gd.length; p += 4) {
+    const idx = p >> 2;
+    const hVal = Math.sin(idx * 12.9898 + (idx % cw) * 78.233) * 43758.5453;
+    const n = (hVal - Math.floor(hVal) - 0.5) * 9;
+    gd[p] = Math.max(0, Math.min(255, 245 + n));
+    gd[p + 1] = Math.max(0, Math.min(255, 244 + n));
+    gd[p + 2] = Math.max(0, Math.min(255, 241 + n));
+  }
+  gctx.putImageData(gImg, 0, 0);
+
+  // Delicate double gold border matching Bubbbly Foil Studio cards
+  const outerInset = Math.round(cw * 0.044);
+  const innerInset = Math.round(cw * 0.06);
+  gctx.strokeStyle = 'rgba(218, 174, 82, 0.55)';
+  gctx.lineWidth = Math.max(2, Math.round(cw * 0.0032));
+  gctx.strokeRect(outerInset, outerInset, cw - outerInset * 2, ch - outerInset * 2);
+  gctx.strokeStyle = 'rgba(218, 174, 82, 0.36)';
+  gctx.lineWidth = Math.max(1.5, Math.round(cw * 0.002));
+  gctx.strokeRect(innerInset, innerInset, cw - innerInset * 2, ch - innerInset * 2);
+
+  // 4. Back cover gold star emblem (cropped from top-center star for Style 3, drawn gold star for Style 2)
+  const sprigCanvas = document.createElement('canvas');
+  const sw = 180;
+  const sh = 180;
+  sprigCanvas.width = sw;
+  sprigCanvas.height = sh;
+  const spctx = sprigCanvas.getContext('2d')!;
+  if (styleId === 'style3') {
+    const sx = Math.floor(cw * 0.35);
+    const sy = Math.floor(ch * 0.07);
+    const sSize = Math.floor(cw * 0.3);
+    spctx.drawImage(frontCanvas, sx, sy, sSize, sSize, 0, 0, sw, sh);
+    spctx.globalCompositeOperation = 'destination-in';
+    const sg = spctx.createRadialGradient(sw * 0.5, sh * 0.5, sw * 0.12, sw * 0.5, sh * 0.5, sw * 0.48);
+    sg.addColorStop(0, 'rgba(0,0,0,1)');
+    sg.addColorStop(0.7, 'rgba(0,0,0,0.88)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    spctx.fillStyle = sg;
+    spctx.fillRect(0, 0, sw, sh);
+  } else {
+    spctx.translate(sw * 0.5, sh * 0.5);
+    const grad = spctx.createLinearGradient(-44, -54, 44, 54);
+    grad.addColorStop(0, '#c89228');
+    grad.addColorStop(0.5, '#f2cf6c');
+    grad.addColorStop(1, '#b67d1b');
+    spctx.fillStyle = grad;
+    spctx.beginPath();
+    const pts = 8;
+    for (let i = 0; i < pts * 2; i++) {
+      const ang = (i * Math.PI) / pts - Math.PI / 2;
+      const rad = i % 2 === 0 ? (i % 4 === 0 ? 52 : 34) : 10;
+      const px = Math.cos(ang) * rad;
+      const py = Math.sin(ang) * rad * (i % 4 === 0 ? 1.18 : 1);
+      if (i === 0) spctx.moveTo(px, py);
+      else spctx.lineTo(px, py);
+    }
+    spctx.closePath();
+    spctx.fill();
+  }
+
+  return {
+    frontArt: frontCanvas.toDataURL('image/jpeg', 0.94),
+    paperGrain: grainCanvas.toDataURL('image/jpeg', 0.92),
+    bottomFloral: '',
+    foilMask: foilCanvas.toDataURL('image/png'),
+    backSprig: sprigCanvas.toDataURL('image/png'),
+  };
+}
+
 const DEFAULT_BIRTHMAS_LETTER = `I checked twice.
 You are still absolutely cute!
 
@@ -197,7 +338,9 @@ export function FoilCardOverlay({
   onClose,
   onRelight,
 }: FoilCardOverlayProps) {
-  const [assets, setAssets] = useState<ProcessedCardAssets | null>(null);
+  const [cardStyle, setCardStyle] = useState<CardStyleId>('style1');
+  const [assetsByStyle, setAssetsByStyle] = useState<Partial<Record<CardStyleId, ProcessedCardAssets>>>({});
+  const assets = assetsByStyle[cardStyle] ?? assetsByStyle.style1 ?? null;
   const [isOpen, setIsOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [letter, setLetter] = useState(() =>
@@ -222,6 +365,7 @@ export function FoilCardOverlay({
   // Reset card pose and load saved letter ONLY when the card first opens (not while typing!)
   useEffect(() => {
     if (visible && !wasVisibleRef.current) {
+      setCardStyle('style1');
       setIsOpen(false);
       setYaw(0);
       setTilt({ x: 0, y: 0 });
@@ -232,17 +376,23 @@ export function FoilCardOverlay({
     wasVisibleRef.current = visible;
   }, [visible, initialMessage]);
 
-  // Process the generated watercolor & gold-foil botanical image once on mount
+  // Process all three Foil Studio cards once on mount
   useEffect(() => {
     let cancelled = false;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      if (!cancelled) {
-        setAssets(processBotanicalCard(img));
-      }
-    };
-    img.src = botanicalCardImg;
+    CARD_STYLES.forEach(({ id, src }) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (!cancelled) {
+          const processed =
+            id === 'style1'
+              ? processBotanicalCard(img)
+              : processFoilStudioFrontArt(img, id);
+          setAssetsByStyle((prev) => ({ ...prev, [id]: processed }));
+        }
+      };
+      img.src = src;
+    });
     return () => {
       cancelled = true;
     };
@@ -376,6 +526,34 @@ export function FoilCardOverlay({
         </span>
       </div>
 
+      {/* Top-center Style 1 / Style 2 / Style 3 switcher */}
+      <div
+        role="group"
+        aria-label="Card style"
+        onPointerDown={(e) => e.stopPropagation()}
+        onPointerUp={(e) => e.stopPropagation()}
+        className="hud-panel fixed top-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full p-1"
+      >
+        {CARD_STYLES.map((st) => {
+          const selected = cardStyle === st.id;
+          return (
+            <button
+              key={st.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setCardStyle(st.id)}
+              className={`flex h-7 items-center rounded-full px-3.5 text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                selected
+                  ? 'bg-[#fff5e2] text-[#17120c]'
+                  : 'text-[#e8dfd0]/80 hover:bg-[#fff5e2]/10 hover:text-[#fff5e2]'
+              }`}
+            >
+              <span>{st.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Top-right quiet Back to Cake button */}
       <button
         type="button"
@@ -421,7 +599,7 @@ export function FoilCardOverlay({
             className="foil-preserve-3d absolute inset-0 rounded-[4px]"
             style={{ transform: 'translateZ(-1.5px)' }}
           >
-            {/* Inside Right Page (Handwritten Caveat Letter + subtle botanical footer) */}
+            {/* Inside Right Page (Handwritten Caveat Letter + subtle watercolor border) */}
             <div
               className="foil-backface-hidden absolute inset-0 overflow-hidden rounded-r-[4px] border border-[#e3d9c6]/80 bg-[#f4ece0]"
               style={{
@@ -431,8 +609,7 @@ export function FoilCardOverlay({
                   'inset 14px 0 26px -14px rgba(84, 62, 32, 0.18), 0 18px 42px rgba(32, 24, 14, 0.12)',
               }}
             >
-              {/* Soft mirrored botanical border along bottom */}
-              {assets && (
+              {assets?.bottomFloral && (
                 <img
                   src={assets.bottomFloral}
                   alt=""
@@ -451,15 +628,19 @@ export function FoilCardOverlay({
                 }}
               />
 
-              {/* Handwritten personal letter placed gracefully in upper cream space */}
-              <div className="relative z-10 flex h-[56%] flex-col items-center justify-center px-8 pt-6 text-center">
+              {/* Handwritten personal letter kept unchanged across styles */}
+              <div
+                className={`relative z-10 flex flex-col items-center justify-center px-9 text-center ${
+                  assets?.bottomFloral ? 'h-[56%] pt-6' : 'h-full py-12'
+                }`}
+              >
                 <p className="font-hand whitespace-pre-line text-[26px] leading-[1.26] text-[#2a2117] break-words">
                   {letter}
                 </p>
               </div>
             </div>
 
-            {/* Outer Back Cover (Cream cotton paper + tiny centered gold botanical sprig) */}
+            {/* Outer Back Cover (Cream cotton paper + tiny centered gold sprig) */}
             <div
               className="foil-backface-hidden absolute inset-0 flex flex-col items-center justify-between overflow-hidden rounded-l-[4px] border border-[#e3d9c6]/80 bg-[#f4ece0] py-12"
               style={{
@@ -510,7 +691,7 @@ export function FoilCardOverlay({
               transition: 'transform 960ms cubic-bezier(0.22, 0.88, 0.28, 1)',
             }}
           >
-            {/* OUTER FRONT COVER — Cream cotton paper, botanical meadow, gold-foil leaves & "Happy Birthmas" */}
+            {/* OUTER FRONT COVER — Cream cotton paper, Foil Studio art, gold-foil shimmer & "Happy Birthmas" */}
             <div
               className="foil-backface-hidden absolute inset-0 overflow-hidden rounded-r-[4px] border border-[#e3d9c6]/85 bg-[#f5efe2]"
               style={{
@@ -519,17 +700,22 @@ export function FoilCardOverlay({
                   : '0 24px 60px rgba(28, 22, 12, 0.16), 0 4px 12px rgba(28, 22, 12, 0.08)',
               }}
             >
-              {/* Full-bleed cropped botanical watercolor illustration */}
               {assets && (
                 <img
                   src={assets.frontArt}
-                  alt="Watercolor flowers and gold-foil leaves on cream paper"
+                  alt={
+                    cardStyle === 'style2'
+                      ? 'Watercolor Christmas cat and gold-foil leaves on cream paper'
+                      : cardStyle === 'style3'
+                        ? 'Three watercolor children singing Christmas carols with gold-foil stars on cream paper'
+                        : 'Watercolor flowers and gold-foil leaves on cream paper'
+                  }
                   draggable={false}
                   className="pointer-events-none h-full w-full object-cover"
                 />
               )}
 
-              {/* Real-time animated metallic gold foil glint masked strictly onto gold botanical leaves */}
+              {/* Real-time animated metallic gold foil glint masked strictly onto gold-foil motifs */}
               {assets && (
                 <div
                   aria-hidden="true"
@@ -551,53 +737,53 @@ export function FoilCardOverlay({
                 />
               )}
 
-              {/* Embossed metallic Gold-Foil Cover Lettering: "Happy Birthmas" */}
-              <div className="pointer-events-none absolute inset-x-0 top-[9.5%] flex flex-col items-center justify-center px-6 text-center">
-                <h2
-                  className="relative font-medium tracking-[-0.028em] leading-[1.06]"
-                  style={{
-                    fontSize: 54,
-                    fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-                  }}
-                >
-                  {/* Subtle blind-deboss shadow pressed into cream cotton paper */}
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 block select-none"
+              {/* Embossed metallic Gold-Foil Cover Lettering for Style 1 default */}
+              {cardStyle === 'style1' && (
+                <div className="pointer-events-none absolute inset-x-0 top-[9.5%] flex flex-col items-center justify-center px-6 text-center">
+                  <h2
+                    className="relative font-medium tracking-[-0.028em] leading-[1.06]"
                     style={{
-                      color: 'transparent',
-                      WebkitTextStroke: '1px rgba(132, 92, 24, 0.22)',
-                      textShadow:
-                        '-0.8px -0.8px 0.8px rgba(112, 74, 16, 0.34), 1.1px 1.2px 1px rgba(255, 250, 234, 0.92)',
+                      fontSize: 54,
+                      fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
                     }}
                   >
-                    Happy
-                    <br />
-                    Birthmas
-                  </span>
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-0 block select-none"
+                      style={{
+                        color: 'transparent',
+                        WebkitTextStroke: '1px rgba(132, 92, 24, 0.22)',
+                        textShadow:
+                          '-0.8px -0.8px 0.8px rgba(112, 74, 16, 0.34), 1.1px 1.2px 1px rgba(255, 250, 234, 0.92)',
+                      }}
+                    >
+                      Happy
+                      <br />
+                      Birthmas
+                    </span>
 
-                  {/* Gleaming metallic gold foil fill shifting live with card tilt */}
-                  <span
-                    className="relative block bg-clip-text text-transparent"
-                    style={{
-                      backgroundImage: `linear-gradient(${foilAngle}deg,
-                        #9b6b19 0%,
-                        #d49f3a ${Math.max(12, foilPosX - 30)}%,
-                        #f6d479 ${Math.max(24, foilPosX - 12)}%,
-                        #fff3be ${foilPosX}%,
-                        #e3b149 ${Math.min(82, foilPosX + 14)}%,
-                        #b47d22 ${Math.min(95, foilPosX + 34)}%,
-                        #d9a844 100%)`,
-                      backgroundSize: '180% 180%',
-                      backgroundPosition: `${foilPosX}% ${foilPosY}%`,
-                    }}
-                  >
-                    Happy
-                    <br />
-                    Birthmas
-                  </span>
-                </h2>
-              </div>
+                    <span
+                      className="relative block bg-clip-text text-transparent"
+                      style={{
+                        backgroundImage: `linear-gradient(${foilAngle}deg,
+                          #9b6b19 0%,
+                          #d49f3a ${Math.max(12, foilPosX - 30)}%,
+                          #f6d479 ${Math.max(24, foilPosX - 12)}%,
+                          #fff3be ${foilPosX}%,
+                          #e3b149 ${Math.min(82, foilPosX + 14)}%,
+                          #b47d22 ${Math.min(95, foilPosX + 34)}%,
+                          #d9a844 100%)`,
+                        backgroundSize: '180% 180%',
+                        backgroundPosition: `${foilPosX}% ${foilPosY}%`,
+                      }}
+                    >
+                      Happy
+                      <br />
+                      Birthmas
+                    </span>
+                  </h2>
+                </div>
+              )}
 
               {/* Subtle realistic light wash across the paper tooth */}
               <div
@@ -609,7 +795,7 @@ export function FoilCardOverlay({
               />
             </div>
 
-            {/* INSIDE LEFT PAGE (Flipped mirrored floral border matching Foil Studio fNH6HteOSmNt!) */}
+            {/* INSIDE LEFT PAGE */}
             <div
               className="foil-backface-hidden absolute inset-0 overflow-hidden rounded-l-[4px] border border-[#e3d9c6]/80 bg-[#f4ece0]"
               style={{
@@ -620,7 +806,7 @@ export function FoilCardOverlay({
                   'inset -14px 0 26px -14px rgba(84, 62, 32, 0.16), 0 18px 42px rgba(32, 24, 14, 0.12)',
               }}
             >
-              {assets && (
+              {assets?.bottomFloral && (
                 <img
                   src={assets.bottomFloral}
                   alt=""
@@ -640,8 +826,12 @@ export function FoilCardOverlay({
                 }}
               />
 
-              {/* Subtle quiet date/greeting watermark on left page */}
-              <div className="flex h-[52%] flex-col items-center justify-center px-10 text-center">
+              {/* Subtle quiet greeting watermark on left page */}
+              <div
+                className={`flex flex-col items-center justify-center px-10 text-center ${
+                  assets?.bottomFloral ? 'h-[52%]' : 'h-full'
+                }`}
+              >
                 <p className="font-hand text-2xl text-[#6e5c42]/65">
                   God Jul &amp; Grattis
                 </p>

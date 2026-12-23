@@ -324,11 +324,28 @@ export function buildSwedishGustavCake(
     const sashMat = dTrack(new THREE.MeshStandardMaterial({ color: 0x275f63, roughness: 0.66 }));
     const laceMat = dTrack(new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.72 }));
     const bootMat = dTrack(new THREE.MeshStandardMaterial({ color: 0x1e1917, roughness: 0.34, metalness: 0.08 }));
-    const skinMat = dTrack(new THREE.MeshStandardMaterial({ color: 0xebb995, roughness: 0.58 }));
-    const hairMat = dTrack(new THREE.MeshStandardMaterial({ color: 0x87562f, roughness: 0.72 }));
+    const skinMat = dTrack(new THREE.MeshStandardMaterial({ color: 0xf1c2a0, roughness: 0.56 }));
+    const blushMat = dTrack(new THREE.MeshStandardMaterial({ color: 0xdf947d, roughness: 0.68 }));
+    const hairMat = dTrack(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x95632f,
+        roughness: 0.66,
+        sheen: 0.28,
+        sheenColor: new THREE.Color(0xdba95c),
+      })
+    );
+    const beardMat = dTrack(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xb5803a,
+        roughness: 0.62,
+        sheen: 0.32,
+        sheenColor: new THREE.Color(0xf0d28c),
+      })
+    );
     const bladeMat = dTrack(new THREE.MeshStandardMaterial({ color: 0xd2d8de, metalness: 0.94, roughness: 0.18 }));
     const turfMat = dTrack(new THREE.MeshStandardMaterial({ color: 0x4b472d, roughness: 0.88 }));
     const eqEyeMat = dTrack(new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.24 }));
+    const kingIrisMat = dTrack(new THREE.MeshStandardMaterial({ color: 0x35668c, roughness: 0.22 }));
 
     // Ornate oval brushed-gold pedestal base + subtle mossy ground mound
     const baseRim = new THREE.Mesh(
@@ -654,77 +671,331 @@ export function buildSwedishGustavCake(
     rTorso.castShadow = true;
     rider.add(rTorso);
 
-    // Iconic wide teal-blue royal sash draped diagonally across chest & waist
+    // Iconic wide teal-blue royal sash draped diagonally across chest & waist + golden crown studs
     const sashChest = new THREE.Mesh(dTrack(new THREE.TorusGeometry(0.095, 0.026, 8, 18)), sashMat);
     sashChest.position.set(0.0, 0.215, 0.0);
     sashChest.rotation.set(0.32, 0.18, -0.68);
     rider.add(sashChest);
+
+    for (const [cx, cy, cz] of [
+      [0.055, 0.255, 0.072],
+      [0.015, 0.222, 0.094],
+      [-0.028, 0.188, 0.088],
+    ] as [number, number, number][]) {
+      const crownPin = new THREE.Mesh(dTrack(new THREE.OctahedronGeometry(0.0085, 0)), giltMat);
+      crownPin.position.set(cx, cy, cz);
+      crownPin.scale.set(1.15, 0.85, 0.65);
+      rider.add(crownPin);
+    }
 
     const sashWaist = new THREE.Mesh(dTrack(new THREE.TorusGeometry(0.088, 0.02, 8, 18)), sashMat);
     sashWaist.rotation.x = Math.PI / 2;
     sashWaist.position.set(0.0, 0.145, 0.0);
     rider.add(sashWaist);
 
-    // Crisp wide white lace collar framing his chin
-    const collar = new THREE.Mesh(dTrack(new THREE.CylinderGeometry(0.048, 0.094, 0.03, 16)), laceMat);
-    collar.position.set(0.0, 0.295, 0.0);
-    rider.add(collar);
+    // Wide falling white Baroque lace collar draping proudly over buffcoat shoulders & chest
+    const collarBand = new THREE.Mesh(dTrack(new THREE.CylinderGeometry(0.036, 0.044, 0.022, 16)), laceMat);
+    collarBand.position.set(0.0, 0.298, 0.002);
+    rider.add(collarBand);
+
+    const collarCape = new THREE.Mesh(
+      dTrack(new THREE.CylinderGeometry(0.042, 0.122, 0.042, 20, 1, false)),
+      laceMat
+    );
+    collarCape.scale.set(0.92, 1.0, 1.06);
+    collarCape.position.set(0.004, 0.278, 0.014);
+    collarCape.rotation.x = 0.22;
+    collarCape.castShadow = true;
+    rider.add(collarCape);
+
+    for (const s of [-1, 1]) {
+      const lapel = new THREE.Mesh(dTrack(new THREE.BoxGeometry(0.056, 0.009, 0.095)), laceMat);
+      lapel.position.set(0.036 * s, 0.268, 0.068);
+      lapel.rotation.set(0.46, s * -0.24, s * -0.22);
+      lapel.castShadow = true;
+      rider.add(lapel);
+    }
 
     // Short neck connecting collar cleanly to head
-    const rNeck = new THREE.Mesh(dTrack(new THREE.CylinderGeometry(0.026, 0.032, 0.055, 10)), skinMat);
-    rNeck.position.set(0.0, 0.318, 0.0);
+    const rNeck = new THREE.Mesh(dTrack(new THREE.CylinderGeometry(0.027, 0.034, 0.056, 12)), skinMat);
+    rNeck.position.set(0.0, 0.322, 0.004);
     rider.add(rNeck);
 
-    // King's head turned proudly facing directly toward the viewer (+Z) with entire face unobstructed!
+    // Dignified royal head turned toward the 3/4 portrait gaze in the oil painting
     const rHead = new THREE.Group();
-    rHead.position.set(0.0, 0.376, 0.0);
-    rHead.rotation.y = 0.18;
+    rHead.position.set(0.0, 0.386, 0.008);
+    rHead.rotation.set(-0.04, 0.28, 0.0);
 
-    const headSphere = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.062, 16, 14)), skinMat);
-    headSphere.scale.set(0.92, 1.08, 0.96);
-    headSphere.castShadow = true;
-    rHead.add(headSphere);
+    // 1. Cranium + proportionate forehead + smooth cheekbones & tapered jawline
+    const cranium = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.06, 22, 18)), skinMat);
+    cranium.scale.set(0.87, 1.04, 0.99);
+    cranium.position.set(0, 0.009, -0.004);
+    cranium.castShadow = true;
+    rHead.add(cranium);
 
-    // Neat Renaissance cropped hair cap tilted BACK behind the forehead so eyes & brow are 100% visible!
-    const hairCap = new THREE.Mesh(
-      dTrack(new THREE.SphereGeometry(0.063, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.42)),
+    const jaw = new THREE.Mesh(dTrack(new THREE.CylinderGeometry(0.047, 0.029, 0.064, 16)), skinMat);
+    jaw.scale.set(0.85, 1.0, 0.96);
+    jaw.position.set(0, -0.025, 0.01);
+    jaw.rotation.x = -0.13;
+    jaw.castShadow = true;
+    rHead.add(jaw);
+
+    const chin = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.023, 12, 10)), skinMat);
+    chin.scale.set(0.88, 0.92, 1.04);
+    chin.position.set(0, -0.045, 0.034);
+    rHead.add(chin);
+
+    // Subtle noble brow arch & warm rosy cheekbones matching the royal portrait
+    const browRidge = new THREE.Mesh(
+      dTrack(new THREE.TorusGeometry(0.038, 0.0068, 8, 14, Math.PI * 0.72)),
+      skinMat
+    );
+    browRidge.rotation.set(Math.PI * 0.42, 0, Math.PI * 0.14);
+    browRidge.position.set(0, 0.023, 0.029);
+    rHead.add(browRidge);
+
+    for (const s of [-1, 1]) {
+      const cheek = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.02, 12, 10)), blushMat);
+      cheek.scale.set(0.95, 0.76, 0.82);
+      cheek.position.set(0.027 * s, -0.007, 0.037);
+      rHead.add(cheek);
+    }
+
+    // 2. Full, thick swept-back golden-chestnut royal hair coif (zero bald crown from any angle!)
+    const hairFullCap = new THREE.Mesh(
+      dTrack(new THREE.SphereGeometry(0.0635, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56)),
       hairMat
     );
-    hairCap.position.set(0, 0.012, -0.012);
-    hairCap.rotation.x = -0.32;
-    rHead.add(hairCap);
+    hairFullCap.scale.set(0.91, 1.06, 1.04);
+    hairFullCap.position.set(0, 0.015, -0.007);
+    hairFullCap.rotation.x = -0.22; // covers entire top scalp up to natural forehead hairline!
+    hairFullCap.castShadow = true;
+    rHead.add(hairFullCap);
 
-    // Ears, eyebrows, eyes & signature upturned handlebar mustache
+    // Back occipital dome so back/side hair meets collar naturally
+    const hairOcciput = new THREE.Mesh(
+      dTrack(new THREE.SphereGeometry(0.062, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58)),
+      hairMat
+    );
+    hairOcciput.scale.set(0.92, 1.02, 1.04);
+    hairOcciput.position.set(0, 0.006, -0.015);
+    hairOcciput.rotation.x = -1.18;
+    hairOcciput.castShadow = true;
+    rHead.add(hairOcciput);
+
+    // Softly brushed-back wavy crown ridges rising gently from the forehead hairline
+    for (let strand = -3; strand <= 3; strand++) {
+      const sx = strand * 0.0135;
+      const arch = 1 - Math.abs(strand) * 0.14;
+      const strandCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx * 0.82, 0.044 + arch * 0.007, 0.044 - Math.abs(strand) * 0.006),
+        new THREE.Vector3(sx * 0.96, 0.066 + arch * 0.012, 0.018 - Math.abs(strand) * 0.005),
+        new THREE.Vector3(sx * 1.06, 0.068 + arch * 0.008, -0.025),
+        new THREE.Vector3(sx * 1.02, 0.026, -0.066 + Math.abs(strand) * 0.004),
+        new THREE.Vector3(sx * 0.9, -0.036, -0.056 + Math.abs(strand) * 0.005),
+      ]);
+      const strandGeo = dTrack(new THREE.TubeGeometry(strandCurve, 14, 0.0105, 8, false));
+      const strandMesh = new THREE.Mesh(strandGeo, hairMat);
+      strandMesh.castShadow = true;
+      rHead.add(strandMesh);
+    }
+
+    // Lush wavy side-swept hair framing both temples & sweeping around behind the ears to nape
     for (const s of [-1, 1]) {
-      const rEar = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.014, 8, 6)), skinMat);
-      rEar.scale.set(0.65, 1.1, 0.72);
-      rEar.position.set(0.055 * s, 0.002, -0.004);
+      const upperSideWave = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.035 * s, 0.048, 0.034),
+        new THREE.Vector3(0.051 * s, 0.041, 0.004),
+        new THREE.Vector3(0.057 * s, 0.022, -0.028),
+        new THREE.Vector3(0.047 * s, -0.028, -0.048),
+      ]);
+      const upperSideMesh = new THREE.Mesh(
+        dTrack(new THREE.TubeGeometry(upperSideWave, 12, 0.0125, 8, false)),
+        hairMat
+      );
+      upperSideMesh.castShadow = true;
+      rHead.add(upperSideMesh);
+
+      const lowerSideWave = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.046 * s, 0.028, 0.018),
+        new THREE.Vector3(0.058 * s, 0.014, -0.015),
+        new THREE.Vector3(0.053 * s, -0.022, -0.038),
+      ]);
+      const lowerSideMesh = new THREE.Mesh(
+        dTrack(new THREE.TubeGeometry(lowerSideWave, 10, 0.0115, 7, false)),
+        hairMat
+      );
+      lowerSideMesh.castShadow = true;
+      rHead.add(lowerSideMesh);
+    }
+
+    // 3. Dignified straight-noble royal nose
+    const noseShape = new THREE.Shape();
+    noseShape.moveTo(-0.005, 0.021);
+    noseShape.lineTo(0.0075, 0.021);
+    noseShape.quadraticCurveTo(0.018, 0.004, 0.021, -0.011);
+    noseShape.quadraticCurveTo(0.02, -0.0165, 0.011, -0.0165);
+    noseShape.lineTo(-0.005, -0.014);
+    noseShape.closePath();
+
+    const noseGeo = dTrack(
+      new THREE.ExtrudeGeometry(noseShape, {
+        depth: 0.007,
+        bevelEnabled: true,
+        bevelThickness: 0.0045,
+        bevelSize: 0.0035,
+        bevelSegments: 3,
+      })
+    );
+    noseGeo.translate(0, 0, -0.0035);
+    noseGeo.rotateY(-Math.PI / 2); // Profile points along +Z
+    const rNose = new THREE.Mesh(noseGeo, skinMat);
+    rNose.position.set(0, -0.001, 0.051);
+    rNose.castShadow = true;
+    rHead.add(rNose);
+
+    for (const s of [-1, 1]) {
+      const nostrilWing = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.0058, 8, 6)), skinMat);
+      nostrilWing.scale.set(0.85, 0.72, 0.95);
+      nostrilWing.position.set(0.0068 * s, -0.0135, 0.059);
+      rHead.add(nostrilWing);
+    }
+
+    // 4. Calm royal blue eyes, natural eyebrows & sculpted ears behind wavy side hair
+    const rScleraMat = dTrack(new THREE.MeshStandardMaterial({ color: 0xf6efe6, roughness: 0.35 }));
+    const rLipMat = dTrack(new THREE.MeshStandardMaterial({ color: 0xd08972, roughness: 0.52 }));
+    const rGlintMat = dTrack(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+
+    for (const s of [-1, 1]) {
+      const rEar = new THREE.Group();
+      rEar.position.set(0.053 * s, 0.001, -0.009);
+      rEar.rotation.y = s * -0.18;
+      const earShell = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.0135, 10, 8)), skinMat);
+      earShell.scale.set(0.45, 1.22, 0.84);
+      rEar.add(earShell);
+      const earRim = new THREE.Mesh(
+        dTrack(new THREE.TorusGeometry(0.0125, 0.0036, 6, 14, Math.PI * 1.45)),
+        skinMat
+      );
+      earRim.rotation.set(0, Math.PI / 2, s * 0.25);
+      earRim.position.x = s * 0.002;
+      rEar.add(earRim);
       rHead.add(rEar);
 
-      const brow = new THREE.Mesh(dTrack(new THREE.BoxGeometry(0.022, 0.005, 0.008)), hairMat);
-      brow.position.set(0.021 * s, 0.026, 0.052);
-      brow.rotation.z = s * -0.08;
+      // Dignified arched eyebrow
+      const browCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.0075 * s, 0.0235, 0.054),
+        new THREE.Vector3(0.02 * s, 0.0268, 0.051),
+        new THREE.Vector3(0.033 * s, 0.0225, 0.044),
+      ]);
+      const brow = new THREE.Mesh(
+        dTrack(new THREE.TubeGeometry(browCurve, 8, 0.0029, 6, false)),
+        hairMat
+      );
       rHead.add(brow);
 
-      const rEye = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.0085, 8, 6)), eqEyeMat);
-      rEye.position.set(0.021 * s, 0.014, 0.054);
-      rHead.add(rEye);
+      // Royal blue eye with natural eyelid & gentle pupil
+      const eyeSocket = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.0086, 12, 8)), rScleraMat);
+      eyeSocket.scale.set(1.16, 0.72, 0.74);
+      eyeSocket.position.set(0.0195 * s, 0.0132, 0.0495);
+      rHead.add(eyeSocket);
 
-      const mSt = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.019, 8, 6)), hairMat);
-      mSt.scale.set(1.42, 0.44, 0.48);
-      mSt.position.set(0.017 * s, -0.018, 0.053);
-      mSt.rotation.z = s * -0.26;
-      rHead.add(mSt);
+      const blueIris = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.0056, 10, 8)), kingIrisMat);
+      blueIris.scale.set(1.0, 1.0, 0.75);
+      blueIris.position.set(0.0195 * s, 0.0128, 0.0532);
+      rHead.add(blueIris);
+
+      const pupil = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.0031, 8, 6)), eqEyeMat);
+      pupil.position.set(0.0195 * s, 0.0128, 0.0558);
+      rHead.add(pupil);
+
+      const rGlint = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.0014, 6, 6)), rGlintMat);
+      rGlint.position.set(0.021 * s, 0.0145, 0.0582);
+      rHead.add(rGlint);
+
+      const upperLid = new THREE.Mesh(
+        dTrack(new THREE.TorusGeometry(0.0084, 0.0025, 6, 10, Math.PI)),
+        skinMat
+      );
+      upperLid.position.set(0.0195 * s, 0.0145, 0.0512);
+      upperLid.rotation.z = s * -0.08;
+      rHead.add(upperLid);
     }
-    const goatee = new THREE.Mesh(dTrack(new THREE.ConeGeometry(0.015, 0.044, 8)), hairMat);
-    goatee.rotation.x = Math.PI;
-    goatee.position.set(0, -0.05, 0.046);
+
+    // 5. Lush golden-blond handlebar mustache, subtle serene lips & full stately Van Dyke goatee
+    for (const s of [-1, 1]) {
+      const mMainCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.001 * s, -0.0195, 0.059),
+        new THREE.Vector3(0.016 * s, -0.0215, 0.057),
+        new THREE.Vector3(0.031 * s, -0.019, 0.048),
+        new THREE.Vector3(0.041 * s, -0.011, 0.039),
+      ]);
+      const mMain = new THREE.Mesh(
+        dTrack(new THREE.TubeGeometry(mMainCurve, 12, 0.0064, 8, false)),
+        beardMat
+      );
+      mMain.castShadow = true;
+      rHead.add(mMain);
+
+      // Tapered outer curl tip
+      const mTipCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.032 * s, -0.0185, 0.047),
+        new THREE.Vector3(0.044 * s, -0.012, 0.038),
+        new THREE.Vector3(0.049 * s, -0.004, 0.034),
+      ]);
+      const mTip = new THREE.Mesh(
+        dTrack(new THREE.TubeGeometry(mTipCurve, 8, 0.0036, 6, false)),
+        beardMat
+      );
+      rHead.add(mTip);
+    }
+
+    const mouthLip = new THREE.Mesh(dTrack(new THREE.SphereGeometry(0.0105, 10, 8)), rLipMat);
+    mouthLip.scale.set(1.22, 0.42, 0.65);
+    mouthLip.position.set(0, -0.0295, 0.052);
+    rHead.add(mouthLip);
+
+    // Full golden-blond royal Van Dyke goatee wedge framing the chin down to the falling lace collar
+    const goateeProfile = new THREE.Shape();
+    goateeProfile.moveTo(-0.012, 0.0);
+    goateeProfile.quadraticCurveTo(0.015, -0.004, 0.019, -0.024);
+    goateeProfile.quadraticCurveTo(0.017, -0.05, 0.006, -0.068);
+    goateeProfile.quadraticCurveTo(-0.008, -0.048, -0.014, -0.016);
+    goateeProfile.closePath();
+
+    const goateeGeo = dTrack(
+      new THREE.ExtrudeGeometry(goateeProfile, {
+        depth: 0.024,
+        bevelEnabled: true,
+        bevelThickness: 0.007,
+        bevelSize: 0.006,
+        bevelSegments: 3,
+      })
+    );
+    goateeGeo.translate(0, 0, -0.012);
+    goateeGeo.rotateY(-Math.PI / 2);
+    const goatee = new THREE.Mesh(goateeGeo, beardMat);
+    goatee.position.set(0, -0.031, 0.042);
+    goatee.castShadow = true;
     rHead.add(goatee);
 
-    const rNose = new THREE.Mesh(dTrack(new THREE.ConeGeometry(0.011, 0.028, 6)), skinMat);
-    rNose.rotation.x = Math.PI * 0.45;
-    rNose.position.set(0, -0.001, 0.064);
-    rHead.add(rNose);
+    // Center silky soul-patch & tapered goatee tip for crisp frontal silhouette
+    const goateeFrontPlume = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.032, 0.051),
+      new THREE.Vector3(0, -0.058, 0.054),
+      new THREE.Vector3(0, -0.088, 0.048),
+    ]);
+    const goateePlumeMesh = new THREE.Mesh(
+      dTrack(new THREE.TubeGeometry(goateeFrontPlume, 10, 0.0095, 8, false)),
+      beardMat
+    );
+    goateePlumeMesh.castShadow = true;
+    rHead.add(goateePlumeMesh);
+
+    const goateeTipCone = new THREE.Mesh(dTrack(new THREE.ConeGeometry(0.011, 0.032, 10)), beardMat);
+    goateeTipCone.rotation.x = Math.PI - 0.16;
+    goateeTipCone.position.set(0, -0.086, 0.047);
+    goateeTipCone.castShadow = true;
+    rHead.add(goateeTipCone);
 
     rider.add(rHead);
 
