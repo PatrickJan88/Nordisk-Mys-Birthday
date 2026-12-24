@@ -1,6 +1,6 @@
 export type CakeDesignId = 'gustavus' | 'daisy' | 'bear' | 'gingerbread';
 export type CandleCount = 1 | 5 | 7 | 9;
-export type CameraPreset = 'table' | 'closeup' | 'hearth' | 'window';
+export type CameraPreset = 'table' | 'closeup' | 'hearth' | 'tv' | 'window';
 
 export interface SceneSnapshot {
   litCount: number;
@@ -8,6 +8,7 @@ export interface SceneSnapshot {
   hasLitAny: boolean;
   matchLit: boolean;
   wishRevealed: boolean;
+  hurraBeat: 0 | 1 | 2 | 3;
   webglError: string | null;
 }
 

@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { createNordicCakeScene } from './scene/createScene';
 import { ControlDock } from './components/ControlDock';
 import { FoilCardOverlay } from './components/FoilCardOverlay';
@@ -26,6 +27,7 @@ export default function App() {
     hasLitAny: false,
     matchLit: false,
     wishRevealed: false,
+    hurraBeat: 0,
     webglError: null,
   });
 
@@ -112,6 +114,25 @@ export default function App() {
           {snapshot.webglError}
         </div>
       )}
+
+      <AnimatePresence>
+        {snapshot.hurraBeat > 0 && !cardVisible && (
+          <motion.div
+            key={snapshot.hurraBeat}
+            initial={{ opacity: 0, y: -12, scale: 0.86 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+            className="pointer-events-none fixed top-7 left-1/2 z-30 -translate-x-1/2"
+          >
+            <div className="rounded-full border border-[#f5d27a]/60 bg-[#2b1014]/92 px-7 py-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+              <span className="font-serif text-2xl font-bold tracking-wide text-[#ffe6a3] sm:text-3xl">
+                {Array.from({ length: snapshot.hurraBeat }, () => 'Hurra!').join(' ')}
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <FoilCardOverlay
         visible={cardVisible}

@@ -39,6 +39,7 @@ const CAMERA_ITEMS: { id: CameraPreset; label: string }[] = [
   { id: 'table', label: 'Table' },
   { id: 'closeup', label: 'Close-Up' },
   { id: 'hearth', label: 'Hearth' },
+  { id: 'tv', label: 'TV' },
   { id: 'window', label: 'Window' },
 ];
 
@@ -187,8 +188,8 @@ export function ControlDock({
 
         <span className="h-7 w-px bg-[#f5e0b8]/15 shrink-0" aria-hidden="true" />
 
-        {/* Camera View Slider (Table · Close-Up · Hearth · Window) */}
-        <div className="flex w-[132px] flex-col gap-1 shrink-0">
+        {/* Camera View Slider (Table · Close-Up · Hearth · TV · Window) */}
+        <div className="flex w-[140px] flex-col gap-1 shrink-0">
           <div className="flex items-center justify-between text-[11px] leading-none">
             <label htmlFor="camera-slider" className="text-[#e2daca]/70">
               Camera

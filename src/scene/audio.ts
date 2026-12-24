@@ -13,7 +13,9 @@ const SWEDISH_SONG_DEFAULT_PREVIEW_URL =
   'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2a/71/a6/2a71a623-fecf-8791-494d-efe84a2d59c6/mzaf_9977947100889705471.plus.aac.p.m4a';
 const FELIZ_NAVIDAD_URL = '/assets/aistudio/Jose__Feliciano_-_Feliz_Navidad__Official_Audio__402c91a8.mp3';
 const HEARTH_FIRE_URL = '/assets/aistudio/prem_adhikary-warm-camp-fire-high-quality-176816_3ed84091.mp3';
+const HURRA_AUDIO_URL = '/assets/aistudio/3-kickers-hurra.mp3';
 const HEARTH_TARGET_VOLUME = 0.16;
+const HURRA_TARGET_VOLUME = 0.72;
 const SONG_TARGET_VOLUME = 0.56;
 const SONG_LOOP_END_SEC = 20;
 
@@ -30,6 +32,7 @@ export class NordicAudioEngine {
   private felizFadeTimer: number | null = null;
   private songLoopTimer: number | null = null;
   private hearthAudio: HTMLAudioElement | null = null;
+  private hurraAudio: HTMLAudioElement | null = null;
   private songAudio: HTMLAudioElement | null = null;
   private felizAudio: HTMLAudioElement | null = null;
   private songPreviewUrl: string = SWEDISH_SONG_DEFAULT_PREVIEW_URL;
@@ -38,9 +41,19 @@ export class NordicAudioEngine {
   private songMode: BirthdaySongMode = 'track';
   private songNoteIndex = 0;
   private songPlaying = false;
+  private trackEndedForCurrentRun = false;
+  private onTrackComplete: (() => void) | null = null;
   private muted = false;
   private disposed = false;
   private litCount = 0;
+
+  public setOnTrackComplete(cb: (() => void) | null): void {
+    this.onTrackComplete = cb;
+  }
+
+  public resetTrackCompletion(): void {
+    this.trackEndedForCurrentRun = false;
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined' || this.disposed) return null;
@@ -99,10 +112,26 @@ export class NordicAudioEngine {
     }
   }
 
+  private ensureHurraAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined' || this.disposed) return null;
+    if (!this.hurraAudio) {
+      const audio = new Audio();
+      audio.src = HURRA_AUDIO_URL;
+      audio.loop = false;
+      audio.preload = 'auto';
+      audio.volume = HURRA_TARGET_VOLUME;
+      audio.muted = this.muted;
+      audio.setAttribute('playsinline', '');
+      this.hurraAudio = audio;
+    }
+    return this.hurraAudio;
+  }
+
   public unlock(): void {
     if (this.disposed) return;
     this.ensureContext();
     this.startHearthPlayback();
+    this.ensureHurraAudio();
     this.ensureSongAudio();
     this.ensureFelizAudio();
   }
@@ -118,6 +147,9 @@ export class NordicAudioEngine {
         this.hearthAudio.volume = HEARTH_TARGET_VOLUME;
         this.hearthAudio.play().catch(() => {});
       }
+    }
+    if (this.hurraAudio) {
+      this.hurraAudio.muted = muted;
     }
     if (this.songAudio) {
       this.songAudio.muted = muted;
@@ -139,13 +171,14 @@ export class NordicAudioEngine {
     if (!this.songAudio) {
       const audio = new Audio();
       audio.src = this.songPreviewUrl;
-      audio.loop = true;
+      audio.loop = false;
       audio.preload = 'auto';
       audio.volume = 0;
       audio.muted = this.muted;
       audio.setAttribute('playsinline', '');
       audio.addEventListener('error', this.handleSongAudioError);
       audio.addEventListener('timeupdate', this.handleSongTimeUpdate);
+      audio.addEventListener('ended', this.handleSongEnded);
       this.songAudio = audio;
 
       // Quietly refresh previewUrl from Apple's public iTunes Lookup API in case the CDN path rotates
@@ -154,18 +187,25 @@ export class NordicAudioEngine {
     return this.songAudio;
   }
 
+  private finishTrackRun(): void {
+    if (this.trackEndedForCurrentRun || this.songMode !== 'track') return;
+    this.trackEndedForCurrentRun = true;
+    this.songPlaying = false;
+    this.stopSynthSong();
+    this.stopTrackPlayback();
+    this.onTrackComplete?.();
+  }
+
+  private handleSongEnded = (): void => {
+    if (!this.songPlaying || this.songMode !== 'track') return;
+    this.finishTrackRun();
+  };
+
   private handleSongTimeUpdate = (): void => {
     const audio = this.songAudio;
     if (!audio || !this.songPlaying || this.songMode !== 'track') return;
     if (audio.currentTime >= SONG_LOOP_END_SEC) {
-      try {
-        audio.currentTime = 0;
-      } catch {
-        // Ignore seek errors if audio is not ready
-      }
-      if (audio.paused) {
-        audio.play().catch(() => {});
-      }
+      this.finishTrackRun();
     }
   };
 
@@ -438,6 +478,7 @@ export class NordicAudioEngine {
   public setBirthdaySongMode(mode: BirthdaySongMode): void {
     if (mode === this.songMode) return;
     this.songMode = mode;
+    this.trackEndedForCurrentRun = false;
 
     if (!this.songPlaying) return;
     this.ensureContext();
@@ -456,31 +497,39 @@ export class NordicAudioEngine {
   }
 
   /**
-   * Loops the active birthday soundtrack while all candles are lit,
-   * fading out when blown out. Falls back to the synthesized music box if offline or blocked.
+   * Plays the active birthday soundtrack while all candles are lit.
+   * For the 1st and 2nd cakes ('track'), plays once and triggers the Santa Family Hurra! finale.
+   * Falls back to the synthesized music box if offline or blocked.
    */
   public setBirthdaySongPlaying(shouldPlay: boolean): void {
-    if (shouldPlay === this.songPlaying) return;
-    this.songPlaying = shouldPlay;
-
-    if (shouldPlay) {
-      this.ensureContext();
-      if (this.songMode === 'musicbox') {
-        this.stopTrackPlayback();
-        this.stopFelizPlayback();
-        this.startSynthSong();
-      } else if (this.songMode === 'feliz') {
-        this.stopTrackPlayback();
-        this.stopSynthSong();
-        this.startFelizPlayback();
-      } else {
-        this.stopFelizPlayback();
-        this.startTrackPlayback();
-      }
-    } else {
+    if (!shouldPlay) {
+      // Candles blown out: reset completion so relighting can play again
+      this.trackEndedForCurrentRun = false;
+      if (!this.songPlaying) return;
+      this.songPlaying = false;
       this.stopSynthSong();
       this.stopTrackPlayback();
       this.stopFelizPlayback();
+      return;
+    }
+
+    // Do not auto-restart the Swedish track after it already completed for this lighting run
+    if (this.songMode === 'track' && this.trackEndedForCurrentRun) return;
+    if (this.songPlaying) return;
+
+    this.songPlaying = true;
+    this.ensureContext();
+    if (this.songMode === 'musicbox') {
+      this.stopTrackPlayback();
+      this.stopFelizPlayback();
+      this.startSynthSong();
+    } else if (this.songMode === 'feliz') {
+      this.stopTrackPlayback();
+      this.stopSynthSong();
+      this.startFelizPlayback();
+    } else {
+      this.stopFelizPlayback();
+      this.startTrackPlayback();
     }
   }
 
@@ -542,6 +591,7 @@ export class NordicAudioEngine {
       [0, 1.2],              // gentle loop turnaround pause
     ];
 
+    const isLastNote = this.songNoteIndex === MELODY.length - 1;
     const [freq, beats, bassFreq] = MELODY[this.songNoteIndex % MELODY.length];
     this.songNoteIndex = (this.songNoteIndex + 1) % MELODY.length;
 
@@ -550,6 +600,14 @@ export class NordicAudioEngine {
       if (bassFreq) {
         this.playMusicBoxNote(bassFreq, 1.4, 0.065);
       }
+    }
+
+    if (this.songMode === 'track' && isLastNote) {
+      this.songTimer = window.setTimeout(() => {
+        this.songTimer = null;
+        this.finishTrackRun();
+      }, beats * beatMs);
+      return;
     }
 
     this.songTimer = window.setTimeout(() => this.scheduleNextSongNote(), beats * beatMs);
@@ -723,6 +781,34 @@ export class NordicAudioEngine {
     });
   }
 
+  /**
+   * Plays the celebratory "3. Kickers Hurra" audio track for the Santa family finale.
+   */
+  public playHurraTrack(): void {
+    const audio = this.ensureHurraAudio();
+    if (!audio || this.disposed) return;
+    audio.muted = this.muted;
+    audio.volume = HURRA_TARGET_VOLUME;
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // Ignore if metadata not yet loaded
+    }
+    if (!this.muted) {
+      audio.play().catch(() => {});
+    }
+  }
+
+  public stopHurraTrack(): void {
+    if (!this.hurraAudio) return;
+    this.hurraAudio.pause();
+    try {
+      this.hurraAudio.currentTime = 0;
+    } catch {
+      // Ignore if metadata not yet loaded
+    }
+  }
+
   public dispose(): void {
     this.disposed = true;
     this.songPlaying = false;
@@ -735,9 +821,16 @@ export class NordicAudioEngine {
       this.hearthAudio.load();
       this.hearthAudio = null;
     }
+    if (this.hurraAudio) {
+      this.hurraAudio.pause();
+      this.hurraAudio.removeAttribute('src');
+      this.hurraAudio.load();
+      this.hurraAudio = null;
+    }
     if (this.songAudio) {
       this.songAudio.removeEventListener('error', this.handleSongAudioError);
       this.songAudio.removeEventListener('timeupdate', this.handleSongTimeUpdate);
+      this.songAudio.removeEventListener('ended', this.handleSongEnded);
       this.songAudio.pause();
       this.songAudio.removeAttribute('src');
       this.songAudio.load();

@@ -6,6 +6,7 @@ import { createProceduralTextures } from './textures';
 import { buildSwedishGustavCake } from './cakeBuilder';
 import { buildChristmasEnvironment } from './environmentBuilder';
 import { createParticleSystems } from './particles';
+import { createSantaFamilyParade } from './santaFamily';
 import { NordicAudioEngine } from './audio';
 import type {
   CakeDesignId,
@@ -26,8 +27,12 @@ const CAMERA_PRESETS: Record<CameraPreset, { pos: THREE.Vector3; target: THREE.V
     target: new THREE.Vector3(0.0, 1.68, 0.0),
   },
   hearth: {
-    pos: new THREE.Vector3(-2.6, 1.65, 0.35),
-    target: new THREE.Vector3(-5.15, 0.9, -4.3),
+    pos: new THREE.Vector3(-1.0, 1.65, 2.25),
+    target: new THREE.Vector3(-3.8, 1.0, -4.65),
+  },
+  tv: {
+    pos: new THREE.Vector3(-0.53, 1.98, -2.84),
+    target: new THREE.Vector3(-1.81, 1.74, -5.55),
   },
   window: {
     pos: new THREE.Vector3(1.8, 2.8, -2.35),
@@ -70,6 +75,7 @@ export function createNordicCakeScene(
       hasLitAny: false,
       matchLit: false,
       wishRevealed: false,
+      hurraBeat: 0,
       webglError: 'WebGL could not be initialized on this browser.',
     });
     return {
@@ -176,7 +182,7 @@ export function createNordicCakeScene(
   // --- Procedural Assets, Environment & Cake ---
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const textures = createProceduralTextures(maxAniso);
-  const environment = buildChristmasEnvironment(textures);
+  const environment = buildChristmasEnvironment(textures, maxAniso);
   scene.add(environment.root);
 
   const cake = buildSwedishGustavCake(textures, 'bear');
@@ -185,6 +191,9 @@ export function createNordicCakeScene(
 
   const particles = createParticleSystems(textures);
   scene.add(particles.root);
+
+  const santaFamily = createSantaFamilyParade(textures);
+  scene.add(santaFamily.root);
 
   // --- FireyJS Volumetric Flame Banks (1 draw call for candles, 1 draw call for match!) ---
   const flowTexture = createFlowTexture();
@@ -272,6 +281,7 @@ export function createNordicCakeScene(
   scene.add(matchGroup);
 
   // --- Scene State ---
+  let currentDesign: CakeDesignId = 'bear';
   let totalCandles: CandleCount = 7;
   let matchLit = false;
   let matchPower = 0;
@@ -279,6 +289,7 @@ export function createNordicCakeScene(
   let hasLitAny = false;
   let hasLitAll = false;
   let wishRevealed = false;
+  let hurraBeat: 0 | 1 | 2 | 3 = 0;
   let hoveredCandleIndex = -1;
   let globalWindX = 0;
   let globalWindZ = 0;
@@ -323,6 +334,65 @@ export function createNordicCakeScene(
     return n;
   }
 
+  const hurraTimers: number[] = [];
+  function clearHurraTimers() {
+    for (const id of hurraTimers) window.clearTimeout(id);
+    hurraTimers.length = 0;
+  }
+
+  function cancelHurraFinale() {
+    clearHurraTimers();
+    audio.stopHurraTrack();
+    if (hurraBeat !== 0) {
+      hurraBeat = 0;
+    }
+    santaFamily.hide();
+  }
+
+  function startHurraFinale() {
+    if (disposed || (currentDesign !== 'bear' && currentDesign !== 'gustavus')) return;
+    clearHurraTimers();
+    hurraBeat = 0;
+    santaFamily.show();
+    audio.playHurraTrack();
+    particles.emitSparks(new THREE.Vector3(0, 2.1, -1.65), 28, 1.35);
+
+    const scheduleBeat = (delayMs: number, beat: 1 | 2 | 3) => {
+      const id = window.setTimeout(() => {
+        if (disposed) return;
+        hurraBeat = beat;
+        santaFamily.cheer(beat);
+        const burstPos = new THREE.Vector3(beat === 2 ? -0.9 : beat === 3 ? 0.0 : 0.9, 2.35, -1.55);
+        particles.emitSparks(burstPos, beat === 3 ? 42 : 24, beat === 3 ? 1.55 : 1.25);
+        if (beat === 3) {
+          particles.emitSparks(new THREE.Vector3(-1.8, 1.75, -1.4), 24, 1.3);
+          particles.emitSparks(new THREE.Vector3(1.8, 1.75, -1.4), 24, 1.3);
+        }
+        emitState();
+      }, delayMs);
+      hurraTimers.push(id);
+    };
+
+    // Synced to the 3. Kickers Hurra track (first shout, clap break, grand finale shout)
+    scheduleBeat(1250, 1);
+    scheduleBeat(3100, 2);
+    scheduleBeat(4800, 3);
+
+    const endId = window.setTimeout(() => {
+      if (disposed) return;
+      hurraBeat = 0;
+      santaFamily.hide();
+      emitState();
+    }, 9350);
+    hurraTimers.push(endId);
+  }
+
+  audio.setOnTrackComplete(() => {
+    if (!disposed && (currentDesign === 'bear' || currentDesign === 'gustavus')) {
+      startHurraFinale();
+    }
+  });
+
   function emitState() {
     const litCount = countLitCandles();
     if (totalCandles > 0 && litCount === totalCandles) {
@@ -336,6 +406,7 @@ export function createNordicCakeScene(
       hasLitAny,
       matchLit,
       wishRevealed,
+      hurraBeat,
       webglError: null,
     });
   }
@@ -425,6 +496,7 @@ export function createNordicCakeScene(
   function blowOutAll() {
     audio.unlock();
     clearPendingTimers();
+    cancelHurraFinale();
     if (matchLit) {
       matchLit = false;
       matchTargetPos.copy(matchRestPos);
@@ -498,6 +570,7 @@ export function createNordicCakeScene(
   function onPointerDown(ev: PointerEvent) {
     pointerDownPos = { x: ev.clientX, y: ev.clientY };
     audio.unlock();
+    environment.ensureMediaPlaying();
   }
 
   function onPointerUp(ev: PointerEvent) {
@@ -560,6 +633,7 @@ export function createNordicCakeScene(
       hasLitAny,
       matchLit,
       wishRevealed,
+      hurraBeat,
       webglError: 'WebGL rendering context was interrupted. Attempting to restore…',
     });
   }
@@ -779,7 +853,8 @@ export function createNordicCakeScene(
       particles.emitSparks(environment.fireplaceCenterWorld, 1, 0.72);
     }
 
-    // 6. Update outdoor bokeh twinkle & particles
+    // 6. Update Santa Family finale parade, outdoor bokeh twinkle & particles
+    santaFamily.update(elapsed, dt);
     environment.update(elapsed);
     particles.update(elapsed, dt, globalWindX, globalWindZ);
 
@@ -796,6 +871,9 @@ export function createNordicCakeScene(
 
   return {
     setCakeDesign(design: CakeDesignId) {
+      cancelHurraFinale();
+      audio.resetTrackCompletion();
+      currentDesign = design;
       const litStates = cake.candles.map((c) => c.state);
       cake.setDesign(design);
       audio.setBirthdaySongMode(
@@ -813,6 +891,8 @@ export function createNordicCakeScene(
     },
     setCandleCount(count: CandleCount) {
       clearPendingTimers();
+      cancelHurraFinale();
+      audio.resetTrackCompletion();
       totalCandles = count;
       hasLitAny = false;
       hasLitAll = false;
@@ -843,6 +923,8 @@ export function createNordicCakeScene(
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       clearPendingTimers();
+      clearHurraTimers();
+      audio.setOnTrackComplete(null);
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
@@ -855,6 +937,7 @@ export function createNordicCakeScene(
       hearthFlames.dispose();
       flowTexture.dispose();
       cake.dispose();
+      santaFamily.dispose();
       environment.dispose();
       particles.dispose();
       textures.dispose();
