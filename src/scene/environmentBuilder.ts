@@ -2651,16 +2651,8 @@ export function buildChristmasEnvironment(
     position: [-8.36, 2.75, 2.38],
     rotationY: Math.PI / 2,
   });
-  addPicassoPainting({
-    name: 'LeftSideWallSantaToilet',
-    url: '/assets/aistudio/f2846349b2a646ae80fb966e9ae48983_8c1cdfc7.jpg',
-    width: 1.54,
-    height: 2.2,
-    position: [-8.36, 2.75, 4.62],
-    rotationY: Math.PI / 2,
-  });
 
-  // Right Side Wall (symmetrically matched pair clear of the Christmas tree)
+  // Right Side Wall (3 evenly spaced framed paintings clear of the Christmas tree)
   addPicassoPainting({
     name: 'RightSideWallSantaBeach',
     url: '/assets/aistudio/a761b58bd8d26593750681aeae31a707_b6b26b51.jpg',
@@ -2678,13 +2670,445 @@ export function buildChristmasEnvironment(
     rotationY: -Math.PI / 2,
   });
   addPicassoPainting({
-    name: 'RightSideWallVanGogh',
-    url: '/assets/aistudio/314b096caa34637d4d80515209e9ba5a_d0dff638.jpg',
-    width: 1.56,
-    height: 2.21,
+    name: 'RightSideWallSantaToilet',
+    url: '/assets/aistudio/f2846349b2a646ae80fb966e9ae48983_8c1cdfc7.jpg',
+    width: 1.54,
+    height: 2.2,
     position: [8.36, 2.75, 2.38],
     rotationY: -Math.PI / 2,
   });
+
+  // --- 14. Flying Santa Claus Sleigh & Reindeer Fleet Outside the Panoramic Window (every 30s, right -> left!) ---
+  const skyFleet = new THREE.Group();
+  skyFleet.name = 'NordicSantaSkyFleet';
+  skyFleet.visible = false;
+  skyFleet.scale.setScalar(0.72);
+
+  // Subtle rim-lit twilight materials with fog disabled so the fleet reads crisply against the starry sky
+  const fleetFurMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x9c623d,
+      emissive: new THREE.Color(0x52311b),
+      emissiveIntensity: 0.65,
+      roughness: 0.82,
+      fog: false,
+    })
+  );
+  const fleetBellyMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xdab48d,
+      emissive: new THREE.Color(0x6e5438),
+      emissiveIntensity: 0.45,
+      roughness: 0.84,
+      fog: false,
+    })
+  );
+  const fleetAntlerMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xecd9b8,
+      emissive: new THREE.Color(0x6e5b3e),
+      emissiveIntensity: 0.45,
+      roughness: 0.78,
+      fog: false,
+    })
+  );
+  const fleetRedMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xc91e28,
+      emissive: new THREE.Color(0x6c0f16),
+      emissiveIntensity: 0.62,
+      roughness: 0.36,
+      metalness: 0.14,
+      fog: false,
+    })
+  );
+  const fleetGoldMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xe6be5c,
+      emissive: new THREE.Color(0x9b7220),
+      emissiveIntensity: 0.58,
+      metalness: 0.86,
+      roughness: 0.24,
+      fog: false,
+    })
+  );
+  const fleetWhiteMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xf7f2ea,
+      emissive: new THREE.Color(0x8a8275),
+      emissiveIntensity: 0.55,
+      roughness: 0.9,
+      fog: false,
+    })
+  );
+  const fleetSkinMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xf2c8ad,
+      emissive: new THREE.Color(0x5d3f2f),
+      emissiveIntensity: 0.4,
+      roughness: 0.65,
+      fog: false,
+    })
+  );
+  const fleetSackMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x8f6239,
+      emissive: new THREE.Color(0x452b16),
+      emissiveIntensity: 0.45,
+      roughness: 0.92,
+      fog: false,
+    })
+  );
+  const rudolphNoseMat = track(
+    new THREE.MeshBasicMaterial({ color: 0xff3b2f, fog: false })
+  );
+  const fleetHarnessMat = track(
+    new THREE.MeshBasicMaterial({ color: 0xffd578, fog: false })
+  );
+
+  // Build 6 galloping reindeers in 3 pairs flying toward local -X
+  interface FleetDeerAnim {
+    group: THREE.Group;
+    frontLegs: THREE.Group[];
+    backLegs: THREE.Group[];
+    baseY: number;
+    phase: number;
+  }
+  const fleetDeers: FleetDeerAnim[] = [];
+
+  const buildSkyReindeer = (x: number, y: number, z: number, isRudolph: boolean, phase: number) => {
+    const dg = new THREE.Group();
+    dg.position.set(x, y, z);
+
+    // Sleek torso aligned along X axis (head points toward -X)
+    const torso = new THREE.Mesh(
+      track(new THREE.CapsuleGeometry(0.18, 0.42, 6, 12)).rotateZ(Math.PI / 2),
+      fleetFurMat
+    );
+    dg.add(torso);
+
+    const chest = new THREE.Mesh(track(new THREE.SphereGeometry(0.19, 10, 8)), fleetBellyMat);
+    chest.position.set(-0.22, -0.02, 0);
+    chest.scale.set(0.95, 0.88, 0.85);
+    dg.add(chest);
+
+    // Fluffy bobtail at rear (+X)
+    const tail = new THREE.Mesh(track(new THREE.SphereGeometry(0.068, 8, 8)), fleetWhiteMat);
+    tail.position.set(0.38, 0.08, 0);
+    dg.add(tail);
+
+    // Graceful arched neck & head
+    const neck = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.088, 0.125, 0.34, 10)),
+      fleetFurMat
+    );
+    neck.position.set(-0.29, 0.2, 0);
+    neck.rotation.z = 0.46;
+    dg.add(neck);
+
+    const head = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.13, 12, 10)),
+      fleetFurMat
+    );
+    head.position.set(-0.42, 0.36, 0);
+    head.scale.set(1.22, 0.88, 0.88);
+    dg.add(head);
+
+    const snout = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.056, 0.08, 0.16, 8)).rotateZ(Math.PI / 2),
+      fleetBellyMat
+    );
+    snout.position.set(-0.56, 0.33, 0);
+    dg.add(snout);
+
+    // Nose (Rudolph gets a glowing red beacon nose + additive crimson halo!)
+    const nose = new THREE.Mesh(
+      track(new THREE.SphereGeometry(isRudolph ? 0.058 : 0.036, 10, 8)),
+      isRudolph ? rudolphNoseMat : fleetBellyMat
+    );
+    nose.position.set(-0.65, 0.34, 0);
+    dg.add(nose);
+    if (isRudolph) {
+      const noseHalo = new THREE.Sprite(
+        track(
+          new THREE.SpriteMaterial({
+            map: textures.glowSprite,
+            color: 0xff4238,
+            transparent: true,
+            opacity: 0.95,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            fog: false,
+          })
+        )
+      );
+      noseHalo.position.set(-0.66, 0.34, 0);
+      noseHalo.scale.set(0.75, 0.75, 1);
+      dg.add(noseHalo);
+    }
+
+    // Sweeping branching ivory antlers & ears
+    for (const sz of [-1, 1]) {
+      const ear = new THREE.Mesh(track(new THREE.ConeGeometry(0.04, 0.12, 6)), fleetFurMat);
+      ear.position.set(-0.34, 0.46, sz * 0.09);
+      ear.rotation.set(sz * 0.55, 0, -0.4);
+      dg.add(ear);
+
+      const mainBeam = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.015, 0.022, 0.38, 6)),
+        fleetAntlerMat
+      );
+      mainBeam.position.set(-0.34, 0.58, sz * 0.095);
+      mainBeam.rotation.set(sz * 0.32, 0, -0.48);
+      dg.add(mainBeam);
+
+      for (const tineIdx of [0, 1]) {
+        const tine = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.01, 0.014, 0.16, 5)),
+          fleetAntlerMat
+        );
+        tine.position.set(-0.34 + tineIdx * 0.09, 0.62 + tineIdx * 0.06, sz * (0.14 + tineIdx * 0.03));
+        tine.rotation.set(sz * 0.15, 0, 0.18 - tineIdx * 0.3);
+        dg.add(tine);
+      }
+    }
+
+    // Golden collar bell strap
+    const collar = new THREE.Mesh(
+      track(new THREE.TorusGeometry(0.115, 0.02, 6, 14)).rotateY(Math.PI / 2),
+      fleetGoldMat
+    );
+    collar.position.set(-0.26, 0.13, 0);
+    collar.rotation.z = 0.46;
+    dg.add(collar);
+
+    // Animated galloping legs
+    const legGeo = track(new THREE.CylinderGeometry(0.036, 0.024, 0.42, 7));
+    const frontLegs: THREE.Group[] = [];
+    const backLegs: THREE.Group[] = [];
+    for (const sz of [-1, 1]) {
+      const fPivot = new THREE.Group();
+      fPivot.position.set(-0.2, -0.1, sz * 0.1);
+      const fMesh = new THREE.Mesh(legGeo, fleetFurMat);
+      fMesh.position.y = -0.18;
+      fPivot.add(fMesh);
+      dg.add(fPivot);
+      frontLegs.push(fPivot);
+
+      const bPivot = new THREE.Group();
+      bPivot.position.set(0.24, -0.1, sz * 0.1);
+      const bMesh = new THREE.Mesh(legGeo, fleetFurMat);
+      bMesh.position.y = -0.18;
+      bPivot.add(bMesh);
+      dg.add(bPivot);
+      backLegs.push(bPivot);
+    }
+
+    skyFleet.add(dg);
+    fleetDeers.push({ group: dg, frontLegs, backLegs, baseY: y, phase });
+  };
+
+  // 3 pairs of reindeer pulling left toward -X
+  const deerPairs: [number, number, number][] = [
+    [-3.35, 0.18, 0.0], // lead pair (Rudolph on front side)
+    [-2.05, 0.08, 1.3], // middle pair
+    [-0.78, 0.0, 2.5],  // wheel pair nearest sleigh
+  ];
+  deerPairs.forEach(([px, py, ph], pIdx) => {
+    buildSkyReindeer(px, py, 0.34, pIdx === 0, ph);
+    buildSkyReindeer(px, py, -0.34, false, ph + 0.35);
+  });
+
+  // Taut golden reins stretching from lead reindeer collars back to sleigh bow
+  for (const sz of [-1, 1]) {
+    const reinPts = [
+      new THREE.Vector3(-3.58, 0.28, sz * 0.34),
+      new THREE.Vector3(-2.3, 0.18, sz * 0.34),
+      new THREE.Vector3(-1.02, 0.1, sz * 0.34),
+      new THREE.Vector3(0.32, 0.16, sz * 0.28),
+    ];
+    const reinMesh = new THREE.Mesh(
+      track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(reinPts), 24, 0.016, 6, false)),
+      fleetHarnessMat
+    );
+    skyFleet.add(reinMesh);
+  }
+
+  // Ornate Crimson & Gold Santa Sleigh
+  const sleighGroup = new THREE.Group();
+  sleighGroup.position.set(1.25, -0.02, 0);
+
+  // Twin curved golden runners
+  for (const sz of [-1, 1]) {
+    const runnerPts = [
+      new THREE.Vector3(-1.12, -0.04, sz * 0.42),
+      new THREE.Vector3(-0.88, -0.36, sz * 0.42),
+      new THREE.Vector3(0.86, -0.36, sz * 0.42),
+      new THREE.Vector3(1.12, -0.18, sz * 0.42),
+    ];
+    const runner = new THREE.Mesh(
+      track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(runnerPts), 28, 0.036, 8, false)),
+      fleetGoldMat
+    );
+    sleighGroup.add(runner);
+    for (const sx of [-0.55, 0.55]) {
+      const strut = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 6)),
+        fleetGoldMat
+      );
+      strut.position.set(sx, -0.24, sz * 0.42);
+      sleighGroup.add(strut);
+    }
+  }
+
+  // Sleigh body shell, curved high back, and gold trim rails
+  const sledBase = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.28, 0.86)), fleetRedMat);
+  sledBase.position.set(0.0, -0.04, 0);
+  sleighGroup.add(sledBase);
+
+  const sledFront = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.28, 0.28, 0.86, 12)).rotateX(Math.PI / 2),
+    fleetRedMat
+  );
+  sledFront.position.set(-0.78, 0.16, 0);
+  sleighGroup.add(sledFront);
+
+  const sledBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.72, 0.88)), fleetRedMat);
+  sledBack.position.set(0.82, 0.34, 0);
+  sledBack.rotation.z = -0.22;
+  sleighGroup.add(sledBack);
+
+  const sledBackTrim = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.08, 0.94)), fleetGoldMat);
+  sledBackTrim.position.set(0.9, 0.7, 0);
+  sledBackTrim.rotation.z = -0.22;
+  sleighGroup.add(sledBackTrim);
+
+  for (const sz of [-1, 1]) {
+    const rail = new THREE.Mesh(track(new THREE.BoxGeometry(1.68, 0.06, 0.06)), fleetGoldMat);
+    rail.position.set(0.02, 0.24, sz * 0.43);
+    sleighGroup.add(rail);
+  }
+
+  // Overflowing toy sack & mini wrapped presents in the back of the sleigh
+  const sack = new THREE.Mesh(track(new THREE.SphereGeometry(0.42, 12, 10)), fleetSackMat);
+  sack.position.set(0.46, 0.38, 0);
+  sack.scale.set(0.95, 1.05, 0.92);
+  sleighGroup.add(sack);
+  const giftColors = [0x1f7a3e, 0xe8b948, 0x2d69b8, 0xd43840];
+  giftColors.forEach((gc, idx) => {
+    const gm = track(
+      new THREE.MeshStandardMaterial({
+        color: gc,
+        emissive: new THREE.Color(gc),
+        emissiveIntensity: 0.35,
+        roughness: 0.5,
+        fog: false,
+      })
+    );
+    const gift = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.2, 0.22)), gm);
+    gift.position.set(0.35 + (idx % 2) * 0.22, 0.68 + Math.floor(idx / 2) * 0.14, (idx % 2 === 0 ? 1 : -1) * 0.15);
+    gift.rotation.set(idx * 0.2, idx * 0.5, -0.15);
+    sleighGroup.add(gift);
+  });
+
+  // Santa Claus sitting proudly at the reins with an animated waving arm!
+  const skySanta = new THREE.Group();
+  skySanta.position.set(-0.22, 0.22, 0);
+  const sBody = new THREE.Mesh(track(new THREE.CylinderGeometry(0.22, 0.28, 0.52, 12)), fleetRedMat);
+  sBody.position.y = 0.22;
+  skySanta.add(sBody);
+  const sTrim = new THREE.Mesh(
+    track(new THREE.TorusGeometry(0.22, 0.055, 8, 16)).rotateX(Math.PI / 2),
+    fleetWhiteMat
+  );
+  sTrim.position.y = 0.44;
+  skySanta.add(sTrim);
+  const sHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.18, 12, 10)), fleetSkinMat);
+  sHead.position.set(-0.02, 0.62, 0);
+  skySanta.add(sHead);
+  const sBeard = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 10, 8)), fleetWhiteMat);
+  sBeard.position.set(-0.1, 0.52, 0);
+  sBeard.scale.set(1.15, 0.9, 1.0);
+  skySanta.add(sBeard);
+  const sHatBrim = new THREE.Mesh(
+    track(new THREE.TorusGeometry(0.175, 0.048, 8, 14)).rotateX(Math.PI / 2),
+    fleetWhiteMat
+  );
+  sHatBrim.position.set(0, 0.72, 0);
+  skySanta.add(sHatBrim);
+  const sHatCone = new THREE.Mesh(track(new THREE.ConeGeometry(0.165, 0.36, 12)), fleetRedMat);
+  sHatCone.position.set(0.08, 0.88, 0);
+  sHatCone.rotation.z = -0.45;
+  skySanta.add(sHatCone);
+  const sPom = new THREE.Mesh(track(new THREE.SphereGeometry(0.055, 8, 8)), fleetWhiteMat);
+  sPom.position.set(0.18, 1.02, 0);
+  skySanta.add(sPom);
+
+  // Waving front arm facing window viewer (+Z)
+  const skySantaWaveArm = new THREE.Group();
+  skySantaWaveArm.position.set(-0.04, 0.4, 0.22);
+  const armCyl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.068, 0.062, 0.32, 8)), fleetRedMat);
+  armCyl.position.set(0, 0.14, 0.04);
+  armCyl.rotation.z = -0.35;
+  skySantaWaveArm.add(armCyl);
+  const cuff = new THREE.Mesh(track(new THREE.SphereGeometry(0.072, 8, 8)), fleetWhiteMat);
+  cuff.position.set(0.06, 0.28, 0.05);
+  skySantaWaveArm.add(cuff);
+  skySanta.add(skySantaWaveArm);
+  sleighGroup.add(skySanta);
+
+  // Warm glowing brass bow lantern lighting the night flight
+  const lanternGlow = new THREE.Sprite(
+    track(
+      new THREE.SpriteMaterial({
+        map: textures.glowSprite,
+        color: 0xffd97d,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      })
+    )
+  );
+  lanternGlow.position.set(-0.92, 0.36, 0.44);
+  lanternGlow.scale.set(1.25, 1.25, 1);
+  sleighGroup.add(lanternGlow);
+
+  skyFleet.add(sleighGroup);
+
+  // Shimmering golden stardust trail trailing gracefully behind the sleigh (+X)
+  const stardustTrail: { sprite: THREE.Sprite; baseScale: number; phase: number; speed: number }[] = [];
+  for (let i = 0; i < 24; i++) {
+    const f = i / 23;
+    const mat = track(
+      new THREE.SpriteMaterial({
+        map: textures.glowSprite,
+        color: i % 3 === 0 ? 0xfff5cf : 0xffcf70,
+        transparent: true,
+        opacity: 0.85 * (1 - f * 0.72),
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      })
+    );
+    const sp = new THREE.Sprite(mat);
+    const sx = 2.15 + f * 3.8;
+    const sy = -0.18 + Math.sin(i * 1.9) * (0.28 + f * 0.38);
+    const sz = Math.cos(i * 2.3) * (0.24 + f * 0.28);
+    const baseScale = (0.38 - f * 0.16) * (0.85 + (i % 3) * 0.22);
+    sp.position.set(sx, sy, sz);
+    sp.scale.set(baseScale, baseScale, 1);
+    skyFleet.add(sp);
+    stardustTrail.push({ sprite: sp, baseScale, phase: i * 0.72, speed: 3.6 + (i % 4) * 0.9 });
+  }
+
+  root.add(skyFleet);
+
+  // Flight timing: occurs ONCE every 30 seconds (first pass begins at t = 2s so it's visible promptly!)
+  const FLEET_PERIOD_SEC = 30.0;
+  const FLEET_FLIGHT_SEC = 8.5;
+  const FLEET_FIRST_OFFSET_SEC = 2.0;
 
   return {
     root,
@@ -2718,6 +3142,36 @@ export function buildChristmasEnvironment(
       }
       if (tvTexture && tvVideo && tvVideo.readyState >= tvVideo.HAVE_CURRENT_DATA) {
         tvTexture.needsUpdate = true;
+      }
+
+      // Animate Santa Claus & Reindeer sky fleet flying right -> left outside the window every 30s
+      const cycleTime = ((time - FLEET_FIRST_OFFSET_SEC) % FLEET_PERIOD_SEC + FLEET_PERIOD_SEC) % FLEET_PERIOD_SEC;
+      if (time >= FLEET_FIRST_OFFSET_SEC && cycleTime <= FLEET_FLIGHT_SEC) {
+        const u = cycleTime / FLEET_FLIGHT_SEC;
+        skyFleet.visible = true;
+        // Glide smoothly from off-screen right (+10.8) across the panoramic window to off-screen left (-9.4)
+        const fx = THREE.MathUtils.lerp(10.8, -9.4, u);
+        const fy = 3.82 + Math.sin(u * Math.PI) * 0.52 + Math.sin(time * 2.2) * 0.08;
+        skyFleet.position.set(fx, fy, -10.2);
+        // Subtle pitch nose up while ascending, nose down gently while gliding past
+        skyFleet.rotation.z = -Math.cos(u * Math.PI) * 0.08;
+
+        for (const d of fleetDeers) {
+          d.group.position.y = d.baseY + Math.sin(time * 6.5 + d.phase) * 0.09;
+          const stride = Math.sin(time * 10.5 + d.phase);
+          d.frontLegs[0].rotation.z = -0.35 + stride * 0.62;
+          d.frontLegs[1].rotation.z = -0.35 + Math.sin(time * 10.5 + d.phase + 0.55) * 0.62;
+          d.backLegs[0].rotation.z = 0.35 - stride * 0.58;
+          d.backLegs[1].rotation.z = 0.35 - Math.sin(time * 10.5 + d.phase + 0.55) * 0.58;
+        }
+        skySantaWaveArm.rotation.z = -0.15 + Math.sin(time * 8.2) * 0.42;
+        for (const st of stardustTrail) {
+          const tw = 0.45 + 0.55 * Math.sin(time * st.speed + st.phase);
+          const sc = st.baseScale * (0.7 + 0.65 * tw);
+          st.sprite.scale.set(sc, sc, 1);
+        }
+      } else {
+        skyFleet.visible = false;
       }
     },
     dispose() {

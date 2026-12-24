@@ -545,10 +545,13 @@ export function createNordicCakeScene(
       hoveredCandleIndex = -1;
     }
 
-    // Check matchbox hover
+    // Check matchbox and cake Santa hover
     const overBox = raycaster.intersectObject(environment.matchboxHitMesh, false).length > 0;
+    const santaHit = cake.getSantaHitMesh();
+    const overSanta = santaHit ? raycaster.intersectObject(santaHit, false).length > 0 : false;
     const isInteractive =
       overBox ||
+      overSanta ||
       (hoveredCandleIndex >= 0 &&
         ((matchLit && cake.candles[hoveredCandleIndex]?.state !== 'lit') ||
           (!matchLit && cake.candles[hoveredCandleIndex]?.power > 0.25)));
@@ -586,7 +589,20 @@ export function createNordicCakeScene(
       return;
     }
 
-    // 2. Clicking a candle
+    // 2. Clicking Santa on top of the cake plays/toggles the Christmas Brazilian Dance track
+    const santaHit = cake.getSantaHitMesh();
+    if (santaHit && raycaster.intersectObject(santaHit, false).length > 0) {
+      const started = audio.toggleSantaDance();
+      cake.setSantaDancing(started);
+      if (started) {
+        const santaWorld = new THREE.Vector3();
+        santaHit.getWorldPosition(santaWorld);
+        particles.emitSparks(santaWorld, 22, 1.15);
+      }
+      return;
+    }
+
+    // 3. Clicking a candle
     const hits = raycaster.intersectObjects(cake.candles.map((c) => c.hitMesh), false);
     if (hits.length > 0) {
       const idx = hits[0].object.userData.candleIndex as number;
@@ -749,6 +765,7 @@ export function createNordicCakeScene(
     }
 
     // 4. Advance candles, update FireyJS volumetric flame bank, and compute dynamic bounce light
+    cake.setSantaDancing(audio.isSantaDancePlaying());
     cake.updateCandleVisuals(elapsed, dt, camera, globalWindX, globalWindZ, hoveredCandleIndex, matchLit);
 
     let activePorts = 0;
@@ -872,6 +889,8 @@ export function createNordicCakeScene(
   return {
     setCakeDesign(design: CakeDesignId) {
       cancelHurraFinale();
+      audio.stopSantaDance();
+      cake.setSantaDancing(false);
       audio.resetTrackCompletion();
       currentDesign = design;
       const litStates = cake.candles.map((c) => c.state);

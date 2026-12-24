@@ -14,8 +14,10 @@ const SWEDISH_SONG_DEFAULT_PREVIEW_URL =
 const FELIZ_NAVIDAD_URL = '/assets/aistudio/Jose__Feliciano_-_Feliz_Navidad__Official_Audio__402c91a8.mp3';
 const HEARTH_FIRE_URL = '/assets/aistudio/prem_adhikary-warm-camp-fire-high-quality-176816_3ed84091.mp3';
 const HURRA_AUDIO_URL = '/assets/aistudio/3-kickers-hurra.mp3';
+const SANTA_DANCE_URL = '/assets/aistudio/christmas-brazilian-dance.mp3';
 const HEARTH_TARGET_VOLUME = 0.16;
 const HURRA_TARGET_VOLUME = 0.72;
+const SANTA_DANCE_TARGET_VOLUME = 0.72;
 const SONG_TARGET_VOLUME = 0.56;
 const SONG_LOOP_END_SEC = 20;
 
@@ -33,6 +35,7 @@ export class NordicAudioEngine {
   private songLoopTimer: number | null = null;
   private hearthAudio: HTMLAudioElement | null = null;
   private hurraAudio: HTMLAudioElement | null = null;
+  private santaDanceAudio: HTMLAudioElement | null = null;
   private songAudio: HTMLAudioElement | null = null;
   private felizAudio: HTMLAudioElement | null = null;
   private songPreviewUrl: string = SWEDISH_SONG_DEFAULT_PREVIEW_URL;
@@ -127,11 +130,27 @@ export class NordicAudioEngine {
     return this.hurraAudio;
   }
 
+  private ensureSantaDanceAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined' || this.disposed) return null;
+    if (!this.santaDanceAudio) {
+      const audio = new Audio();
+      audio.src = SANTA_DANCE_URL;
+      audio.loop = false;
+      audio.preload = 'auto';
+      audio.volume = SANTA_DANCE_TARGET_VOLUME;
+      audio.muted = this.muted;
+      audio.setAttribute('playsinline', '');
+      this.santaDanceAudio = audio;
+    }
+    return this.santaDanceAudio;
+  }
+
   public unlock(): void {
     if (this.disposed) return;
     this.ensureContext();
     this.startHearthPlayback();
     this.ensureHurraAudio();
+    this.ensureSantaDanceAudio();
     this.ensureSongAudio();
     this.ensureFelizAudio();
   }
@@ -150,6 +169,9 @@ export class NordicAudioEngine {
     }
     if (this.hurraAudio) {
       this.hurraAudio.muted = muted;
+    }
+    if (this.santaDanceAudio) {
+      this.santaDanceAudio.muted = muted;
     }
     if (this.songAudio) {
       this.songAudio.muted = muted;
@@ -809,6 +831,45 @@ export class NordicAudioEngine {
     }
   }
 
+  /**
+   * Toggles the Christmas Brazilian Dance track played when clicking Santa on the cake.
+   * Returns true if playback started, false if paused/stopped.
+   */
+  public toggleSantaDance(): boolean {
+    const audio = this.ensureSantaDanceAudio();
+    if (!audio || this.disposed) return false;
+    if (!audio.paused && !audio.ended) {
+      this.stopSantaDance();
+      return false;
+    }
+    audio.muted = this.muted;
+    audio.volume = SANTA_DANCE_TARGET_VOLUME;
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // Ignore if metadata not yet loaded
+    }
+    if (!this.muted) {
+      audio.play().catch(() => {});
+      return true;
+    }
+    return false;
+  }
+
+  public stopSantaDance(): void {
+    if (!this.santaDanceAudio) return;
+    this.santaDanceAudio.pause();
+    try {
+      this.santaDanceAudio.currentTime = 0;
+    } catch {
+      // Ignore if metadata not yet loaded
+    }
+  }
+
+  public isSantaDancePlaying(): boolean {
+    return Boolean(this.santaDanceAudio && !this.santaDanceAudio.paused && !this.santaDanceAudio.ended);
+  }
+
   public dispose(): void {
     this.disposed = true;
     this.songPlaying = false;
@@ -826,6 +887,12 @@ export class NordicAudioEngine {
       this.hurraAudio.removeAttribute('src');
       this.hurraAudio.load();
       this.hurraAudio = null;
+    }
+    if (this.santaDanceAudio) {
+      this.santaDanceAudio.pause();
+      this.santaDanceAudio.removeAttribute('src');
+      this.santaDanceAudio.load();
+      this.santaDanceAudio = null;
     }
     if (this.songAudio) {
       this.songAudio.removeEventListener('error', this.handleSongAudioError);

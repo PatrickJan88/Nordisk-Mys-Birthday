@@ -34,6 +34,8 @@ export interface CakeAssembly {
   candles: CandleEntry[];
   setDesign: (design: CakeDesignId) => void;
   rebuildCandles: (count: CandleCount) => CandleEntry[];
+  getSantaHitMesh: () => THREE.Mesh | null;
+  setSantaDancing: (dancing: boolean) => void;
   updateCandleVisuals: (
     time: number,
     dt: number,
@@ -127,6 +129,10 @@ export function buildSwedishGustavCake(
   }
   let activeReindeer: AnimatedReindeer[] = [];
   let activeSantaWaveArm: THREE.Group | null = null;
+  let activeSantaGroup: THREE.Group | null = null;
+  let activeSantaBaseY = 0;
+  let activeSantaHitMesh: THREE.Mesh | null = null;
+  let santaDancing = false;
   interface AnimatedSnowplow {
     pivot: THREE.Group;
     body: THREE.Group;
@@ -234,6 +240,8 @@ export function buildSwedishGustavCake(
     activeFlagCloth = null;
     activeReindeer = [];
     activeSantaWaveArm = null;
+    activeSantaGroup = null;
+    activeSantaHitMesh = null;
     activeSnowplow = null;
   }
 
@@ -1555,6 +1563,22 @@ export function buildSwedishGustavCake(
     pomPom.position.set(0.088, 0.464, -0.036);
     santaGroup.add(pomPom);
 
+    // Generous invisible hitbox so clicking Santa on the cake feels effortless
+    const santaHitGeo = dTrack(new THREE.CylinderGeometry(0.18, 0.18, 0.56, 10));
+    const santaHitMat = dTrack(
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      })
+    );
+    const santaHitMesh = new THREE.Mesh(santaHitGeo, santaHitMat);
+    santaHitMesh.position.set(0, 0.28, 0.02);
+    santaGroup.add(santaHitMesh);
+    activeSantaGroup = santaGroup;
+    activeSantaBaseY = topY;
+    activeSantaHitMesh = santaHitMesh;
+
     designGroup.add(santaGroup);
 
     // --- Trio of Animated Christmas Reindeer running merrily around the Upper Deck! ---
@@ -2596,6 +2620,12 @@ export function buildSwedishGustavCake(
       applyDesign(design);
     },
     rebuildCandles,
+    getSantaHitMesh() {
+      return activeSantaHitMesh;
+    },
+    setSantaDancing(dancing: boolean) {
+      santaDancing = dancing;
+    },
     updateCandleVisuals(time, dt, camera, windX, windZ, hoveredIndex, matchLit) {
       // Gently wave the small Swedish national flag on Gustavus cake!
       if (activeFlagCloth) {
@@ -2648,9 +2678,25 @@ export function buildSwedishGustavCake(
         }
       }
 
-      // Santa Claus cheerfully waves while his reindeer gallop around the cake!
+      // Santa Claus cheerfully waves, and busts a lively dance when clicked!
       if (activeSantaWaveArm) {
-        activeSantaWaveArm.rotation.z = 2.25 + Math.sin(time * 4.8) * 0.24;
+        if (santaDancing) {
+          activeSantaWaveArm.rotation.z = 2.45 + Math.sin(time * 13.5) * 0.48;
+        } else {
+          activeSantaWaveArm.rotation.z = 2.25 + Math.sin(time * 4.8) * 0.24;
+        }
+      }
+      if (activeSantaGroup) {
+        if (santaDancing) {
+          const bounce = Math.abs(Math.sin(time * 6.8)) * 0.068;
+          activeSantaGroup.position.y = activeSantaBaseY + bounce;
+          activeSantaGroup.rotation.z = Math.sin(time * 6.8) * 0.14;
+          activeSantaGroup.rotation.y = Math.sin(time * 3.4) * 0.28;
+        } else {
+          activeSantaGroup.position.y = THREE.MathUtils.lerp(activeSantaGroup.position.y, activeSantaBaseY, 0.14);
+          activeSantaGroup.rotation.z = THREE.MathUtils.lerp(activeSantaGroup.rotation.z, 0, 0.14);
+          activeSantaGroup.rotation.y = THREE.MathUtils.lerp(activeSantaGroup.rotation.y, 0, 0.14);
+        }
       }
 
       // Holiday snowplow drives smoothly around the 4th cake board perimeter
